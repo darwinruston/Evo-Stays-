@@ -52,19 +52,15 @@ function CleanRows({ rows }: { rows: CleanRow[] }) {
             >
               <div className="min-w-0">
                 <p className="truncate font-medium">{c.title}</p>
-                <p className="truncate text-sm text-zinc-500">
+                {/* Wraps rather than being cut off, so a cleaner's name is
+                    always readable beside a wide arrival label. */}
+                <p className="text-sm text-zinc-500">
                   {c.scheduledFor ? formatScheduledForWithDay(c.scheduledFor) : "Not scheduled"}
                   {c.cleanerName ? ` · ${c.cleanerName}` : ""}
                 </p>
                 {c.subtitle && <p className="truncate text-xs text-zinc-400">{c.subtitle}</p>}
                 {c.prep && <CleanPrepSummary prep={c.prep} className="mt-0.5 text-xs" />}
                 {c.clash && <span className={`mt-1.5 mr-1.5 ${badge("warning")}`}>{c.clash}</span>}
-                {c.arrival &&
-                  (c.arrival === "Arrival not confirmed" ? (
-                    <span className={`mt-1.5 mr-1.5 ${badge("warning")}`}>{c.arrival}</span>
-                  ) : (
-                    <p className="mt-0.5 text-xs text-zinc-500">{c.arrival}</p>
-                  ))}
                 {label &&
                   (label.urgent ? (
                     <span className={`mt-1.5 ${badge("danger")}`}>{label.text}</span>
@@ -72,7 +68,15 @@ function CleanRows({ rows }: { rows: CleanRow[] }) {
                     <p className="mt-0.5 text-xs text-zinc-500">{label.text}</p>
                   ))}
               </div>
-              <span className={`shrink-0 ${badge(CLEAN_STATUS_TONES[c.status])}`}>{CLEAN_STATUS_LABELS[c.status]}</span>
+              {/* The arrival time sits with the status, apart from the warnings
+                  about the day: underneath it on a phone, beside it on anything
+                  wider. */}
+              <div className="flex shrink-0 flex-col-reverse items-end gap-1.5 sm:flex-row sm:items-center">
+                {c.arrival && (
+                  <span className={badge(c.arrival === "Arrival not confirmed" ? "warning" : "success")}>{c.arrival}</span>
+                )}
+                <span className={badge(CLEAN_STATUS_TONES[c.status])}>{CLEAN_STATUS_LABELS[c.status]}</span>
+              </div>
             </Link>
           </li>
         );
