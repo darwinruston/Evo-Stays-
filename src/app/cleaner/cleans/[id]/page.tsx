@@ -97,6 +97,48 @@ function PhotoUploadStep({
   );
 }
 
+// The cleaner's arrival time, beside the clean's status. Until it is confirmed
+// the time box is there to fill in; afterwards it reads "Arriving 10:30", with
+// the box behind "Change". On a phone it drops to a line of its own.
+function ArrivalTime({
+  action,
+  confirmed,
+  suggested,
+}: {
+  action: (formData: FormData) => Promise<ActionResult>;
+  confirmed: Date | null;
+  suggested: string;
+}) {
+  const form = (
+    <ActionForm action={action} className="flex flex-wrap items-center gap-2">
+      <label htmlFor="arrivalTime" className="text-sm text-zinc-700">
+        {confirmed ? "New time" : "Arriving at"}
+      </label>
+      {/* The width is on this wrapper, not the input: the shared input style is
+          full width, and a width class on it loses to that. */}
+      <span className="w-32 shrink-0">
+        <input id="arrivalTime" name="arrivalTime" type="time" required defaultValue={suggested} className={inputCompact} />
+      </span>
+      <PendingButton className={`shrink-0 ${button(confirmed ? "secondary" : "primary", "sm")}`}>
+        {confirmed ? "Update" : "Confirm"}
+      </PendingButton>
+    </ActionForm>
+  );
+  if (!confirmed) return form;
+  return (
+    <>
+      <span className={badge("success")}>Arriving {formatTimeOfDay(confirmed)}</span>
+      {/* Keyed on the time so that saving a new one folds it away again. */}
+      <details key={confirmed.toISOString()} className="open:w-full">
+        <summary className="w-fit cursor-pointer list-none text-sm text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-900 [&::-webkit-details-marker]:hidden">
+          Change
+        </summary>
+        <div className="mt-2">{form}</div>
+      </details>
+    </>
+  );
+}
+
 export default async function CleanerCleanPage({
   params,
   searchParams,
@@ -245,12 +287,19 @@ export default async function CleanerCleanPage({
             {title}
           </Link>
         </h1>
-        <p className="mt-1 flex items-center gap-2 text-sm text-zinc-500">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-zinc-500">
           {clean.scheduledFor ? formatScheduledForWithDay(clean.scheduledFor) : "Not scheduled"}
           <span className={badge(CLEAN_STATUS_TONES[clean.status])}>
             {CLEAN_STATUS_LABELS[clean.status]}
           </span>
-        </p>
+          {clean.status === "PENDING" && clean.scheduledFor && (
+            <ArrivalTime
+              action={confirmArrival.bind(null, clean.id)}
+              confirmed={clean.plannedArrivalAt}
+              suggested={defaultArrivalTime(clean)}
+            />
+          )}
+        </div>
         {(clean.status === "PENDING" || clean.status === "IN_PROGRESS") && (
           <CleanPrepSummary prep={prep} className="mt-1.5 text-sm" />
         )}
@@ -278,43 +327,6 @@ export default async function CleanerCleanPage({
           screen before check-in, so they lead. */}
       {clean.status === "PENDING" && (
         <>
-          {clean.scheduledFor && (
-            <ActionForm action={confirmArrival.bind(null, clean.id)} className={card("flex flex-col gap-3 p-4")}>
-              <div>
-                <h2 className="text-sm font-medium">
-                  {clean.plannedArrivalAt ? "Arrival time confirmed" : "Confirm your arrival time"}
-                </h2>
-                <p className="mt-1 text-sm text-zinc-600">
-                  {clean.plannedArrivalAt
-                    ? `The office can see you're arriving at ${formatTimeOfDay(clean.plannedArrivalAt)}. Change it if your plans move.`
-                    : "Tell the office what time you'll get there."}
-                </p>
-              </div>
-              {/* Stacked on a phone, side by side from a tablet up: with the
-                  button underneath, the time box has nothing to run into
-                  however wide a phone decides to draw it. */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                {/* The width is on this wrapper, not the input: the shared input
-                    style is full width, and a width class on it loses to that. */}
-                <div className="flex min-w-0 flex-col gap-1 sm:w-36">
-                  <label htmlFor="arrivalTime" className="text-xs text-zinc-500">
-                    Arrival time
-                  </label>
-                  <input
-                    id="arrivalTime"
-                    name="arrivalTime"
-                    type="time"
-                    required
-                    defaultValue={defaultArrivalTime(clean)}
-                    className={inputCompact}
-                  />
-                </div>
-                <PendingButton className={`w-full shrink-0 sm:w-auto ${button(clean.plannedArrivalAt ? "secondary" : "primary", "md")}`}>
-                  {clean.plannedArrivalAt ? "Update" : "Confirm"}
-                </PendingButton>
-              </div>
-            </ActionForm>
-          )}
           <PropertyDetails property={clean.property} showAmenities />
           {knownIssues.length > 0 && (
             <section className="flex flex-col gap-2">
