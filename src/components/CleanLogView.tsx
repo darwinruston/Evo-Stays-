@@ -1,8 +1,9 @@
 import type { StockLevelBand as PrismaStockLevelBand } from "@prisma/client";
 import { formatDuration, formatScheduledFor } from "@/lib/schedule";
-import { bandFromDb, STOCK_BAND_LABELS } from "@/lib/stock";
+import { bandFromDb } from "@/lib/stock";
 import { card } from "@/lib/ui";
 import { SafeImage } from "@/components/SafeImage";
+import { StockLevelIndicator } from "@/components/StockLevelIndicator";
 
 type LogPhoto = { id: string; path: string; stage: "BEFORE" | "AFTER" };
 type LogStockUsage = {
@@ -29,7 +30,13 @@ function PhotoGroup({ title, photos, alt }: { title: string; photos: LogPhoto[];
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {photos.map((p) => (
           <li key={p.id} className={card("overflow-hidden")}>
-            <SafeImage src={`/api/photos/${p.path}`} alt={alt} className="h-32 w-full object-cover" />
+            <SafeImage
+              src={`/api/photos/${p.path}`}
+              alt={alt}
+              gallery="visit"
+              caption={title}
+              className="h-32 w-full object-cover"
+            />
           </li>
         ))}
       </ul>
@@ -40,15 +47,15 @@ function PhotoGroup({ title, photos, alt }: { title: string; photos: LogPhoto[];
 function StockUsageGroup({ usage }: { usage: LogStockUsage[] }) {
   if (usage.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2">
+    // Kept narrow, with a line between rows, so each level sits by its item
+    // even on a wide screen.
+    <div className="flex max-w-sm flex-col gap-2">
       <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase">Stock checked</h3>
-      <ul className="flex flex-col gap-1">
+      <ul className={card("divide-y divide-black/5 px-4 py-1")}>
         {usage.map((u) => (
-          <li key={u.id} className="flex justify-between text-sm">
-            <span className="text-zinc-600">
-              {u.stockItem.name}
-            </span>
-            <span>{STOCK_BAND_LABELS[bandFromDb(u.band)]}</span>
+          <li key={u.id} className="flex items-center justify-between gap-4 py-2 text-sm">
+            <span className="text-zinc-600">{u.stockItem.name}</span>
+            <StockLevelIndicator band={bandFromDb(u.band)} />
           </li>
         ))}
       </ul>

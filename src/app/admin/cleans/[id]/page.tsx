@@ -127,7 +127,9 @@ export default async function CleanDetailPage({
   });
 
   return (
-    <div className="flex flex-col gap-8">
+    // Not the full width of a monitor, which would leave each label far from
+    // its value.
+    <div className="flex max-w-3xl flex-col gap-8">
       <div>
         <Link href={backHref} className="text-sm text-zinc-500 hover:text-zinc-900">
           ← {fromCalendar ? "Calendar" : "Cleans"}

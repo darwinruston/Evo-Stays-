@@ -6,7 +6,22 @@ import { useState } from "react";
 // browser's own broken-image icon (a small question mark). The usual cause is
 // an iPhone photo kept in Apple's HEIC format, which only Apple devices can
 // show: it is still saved, and the link opens or downloads the original.
-export function SafeImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
+//
+// Give it a gallery name to let it be tapped to see full size, swiping through
+// the others of that name (see PhotoViewer). The caption shows above it there.
+export function SafeImage({
+  src,
+  alt,
+  className,
+  gallery,
+  caption,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  gallery?: string;
+  caption?: string;
+}) {
   const [broken, setBroken] = useState(false);
 
   if (broken) {
@@ -23,6 +38,17 @@ export function SafeImage({ src, alt, className }: { src: string; alt: string; c
     );
   }
 
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} className={className} onError={() => setBroken(true)} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      className={gallery ? `${className ?? ""} cursor-zoom-in` : className}
+      data-gallery={gallery}
+      data-caption={caption}
+      role={gallery ? "button" : undefined}
+      tabIndex={gallery ? 0 : undefined}
+      onError={() => setBroken(true)}
+    />
+  );
 }

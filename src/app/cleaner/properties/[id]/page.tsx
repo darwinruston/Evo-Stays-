@@ -1,3 +1,4 @@
+import { SafeImage } from "@/components/SafeImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCleaner, cleanerPropertyWhere } from "@/lib/authz";
@@ -39,10 +40,10 @@ export default async function CleanerPropertyPage({ params }: { params: Promise<
           <ul className="grid grid-cols-2 gap-3">
             {property.images.map((img) => (
               <li key={img.id} className={card("overflow-hidden")}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <SafeImage
                   src={`/api/photos/${img.path}`}
                   alt={propertyDisplayName(property)}
+                  gallery="property"
                   className="h-28 w-full object-cover"
                 />
               </li>

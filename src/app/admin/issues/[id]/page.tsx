@@ -149,10 +149,14 @@ export default async function IssueDetailPage({ params }: { params: Promise<{ id
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {issue.photos.map((p) => (
             <li key={p.id} className={card("overflow-hidden")}>
-              {/* Full-size in a new tab -- damage evidence is worth zooming into. */}
-              <a href={`/api/photos/${p.path}`} target="_blank" rel="noreferrer">
-                <SafeImage src={`/api/photos/${p.path}`} alt={`${title}: reported problem`} className="h-40 w-full object-cover" />
-              </a>
+              {/* Opens full size: damage evidence is worth a proper look. */}
+              <SafeImage
+                src={`/api/photos/${p.path}`}
+                alt={`${title}: reported problem`}
+                gallery="issue"
+                caption="Reported problem"
+                className="h-40 w-full object-cover"
+              />
             </li>
           ))}
         </ul>

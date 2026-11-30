@@ -1,3 +1,4 @@
+import { SafeImage } from "@/components/SafeImage";
 import { PendingButton } from "@/components/PendingButton";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmAction } from "@/components/ConfirmAction";
@@ -342,7 +343,7 @@ export default async function PropertyDetailPage({
       </nav>
 
       {tab === "overview" && (
-        <div className="flex flex-col gap-8">
+        <div className="flex max-w-3xl flex-col gap-8">
       <PropertyDetails property={property} />
 
       <PropertyAmenitiesSection
@@ -720,10 +721,10 @@ export default async function PropertyDetailPage({
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {property.images.map((img) => (
               <li key={img.id} className={card("overflow-hidden")}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <SafeImage
                   src={`/api/photos/${img.path}`}
                   alt={propertyDisplayName(property)}
+                  gallery="property"
                   className="h-32 w-full object-cover"
                 />
                 <div className="flex items-center justify-between gap-2 p-2">

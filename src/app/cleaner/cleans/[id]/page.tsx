@@ -51,12 +51,19 @@ export const metadata = { title: "Clean" };
 // photos (and now stock counts) themselves.
 const STEPS = ["Arrive", "Before", "After", "Stock", "Finish"] as const;
 
-function PhotoGrid({ paths, alt }: { paths: string[]; alt: string }) {
+// Photos sharing a gallery name are swiped through together when opened.
+function PhotoGrid({ paths, alt, gallery, caption }: { paths: string[]; alt: string; gallery: string; caption: string }) {
   return (
     <ul className="grid grid-cols-3 gap-2">
       {paths.map((path) => (
         <li key={path} className={card("overflow-hidden")}>
-          <SafeImage src={`/api/photos/${path}`} alt={alt} className="h-20 w-full object-cover" />
+          <SafeImage
+            src={`/api/photos/${path}`}
+            alt={alt}
+            gallery={gallery}
+            caption={caption}
+            className="h-20 w-full object-cover"
+          />
         </li>
       ))}
     </ul>
@@ -320,7 +327,7 @@ export default async function CleanerCleanPage({
               <h2 className="text-sm font-medium text-zinc-500">
                 What it should look like ({referencePhotos.length})
               </h2>
-              <PhotoGrid paths={referencePhotos} alt={title} />
+              <PhotoGrid paths={referencePhotos} alt={title} gallery="reference" caption="What it should look like" />
             </section>
           )}
           <section className="flex flex-col gap-2">
@@ -379,7 +386,7 @@ export default async function CleanerCleanPage({
               />
               <section className="flex flex-col gap-2">
                 <h2 className="text-sm font-medium text-zinc-500">Before ({before.length})</h2>
-                <PhotoGrid paths={before} alt={title} />
+                <PhotoGrid paths={before} alt={title} gallery="visit" caption="Before" />
               </section>
             </>
           )}
@@ -429,9 +436,9 @@ export default async function CleanerCleanPage({
 
               <section className="flex flex-col gap-2">
                 <h2 className="text-sm font-medium text-zinc-500">Before ({before.length})</h2>
-                <PhotoGrid paths={before} alt={title} />
+                <PhotoGrid paths={before} alt={title} gallery="visit" caption="Before" />
                 <h2 className="mt-2 text-sm font-medium text-zinc-500">After ({after.length})</h2>
-                <PhotoGrid paths={after} alt={title} />
+                <PhotoGrid paths={after} alt={title} gallery="visit" caption="After" />
               </section>
             </>
           )}
@@ -476,7 +483,7 @@ export default async function CleanerCleanPage({
 
           {referencePhotos.length > 0 && (
             <DetailsCard summary={`Reference photos (${referencePhotos.length})`}>
-              <PhotoGrid paths={referencePhotos} alt={title} />
+              <PhotoGrid paths={referencePhotos} alt={title} gallery="reference" caption="What it should look like" />
             </DetailsCard>
           )}
 
