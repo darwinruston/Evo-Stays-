@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "viewPropertyIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "viewMyList" BOOLEAN NOT NULL DEFAULT false;

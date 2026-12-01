@@ -20,7 +20,8 @@ export default async function CleansPage({
 }) {
   const { session, db } = await requireStaff();
   const { status, propertyId, cleanerId } = await searchParams;
-  const { property: inArea } = await getAreaView(session.user.organizationId, session.user.id);
+  const view = await getAreaView(session.user.organizationId, session.user.id);
+  const inArea = view.property;
 
   const where: Prisma.CleanWhereInput = {};
   if (status && Object.hasOwn(CLEAN_STATUS_LABELS, status)) where.status = status as CleanStatus;
@@ -62,7 +63,8 @@ export default async function CleansPage({
       },
     }),
     db.property.findMany({
-      where: propertyId ? { OR: [inArea, { id: propertyId }] } : inArea,
+      // The one being looked at stays in the dropdown even if it is outside the view.
+      where: propertyId && view.filtered ? { OR: [inArea, { id: propertyId }] } : inArea,
       orderBy: [{ client: { name: "asc" } }, { createdAt: "asc" }],
       select: { id: true, nickname: true, name: true, address: true, client: { select: { name: true } } },
     }),

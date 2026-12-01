@@ -1,12 +1,13 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { InfoTooltip } from "@/components/InfoTooltip";
 
-// The pages that follow the chosen areas. The bar shows only on these, so it
+// The pages that follow the person's choice. The bar shows only on these, so it
 // never suggests it is filtering something it isn't.
-const AREA_PAGES = new Set([
+const VIEW_PAGES = new Set([
   "/admin",
   "/admin/properties",
   "/admin/issues",
@@ -17,58 +18,83 @@ const AREA_PAGES = new Set([
   "/admin/team/tasks",
 ]);
 
-// "Show: All, Birmingham, London, Sussex". Tap areas on and off; the choice is
+type View = { areas: string[]; myList: boolean };
+
+// "Show: All, London, Sussex, My list". Tap them on and off; the choice is
 // remembered on the person's login, on every device.
 export function AreaBar({
   areas,
   selected,
+  listCount,
+  myList,
   save,
 }: {
   areas: string[];
   selected: string[];
-  save: (areas: string[]) => Promise<void>;
+  listCount: number;
+  myList: boolean;
+  save: (areas: string[], myList: boolean) => Promise<void>;
 }) {
   const pathname = usePathname();
-  const [chosen, setChosen] = useOptimistic(selected);
+  const [view, setView] = useOptimistic<View>({ areas: selected, myList });
   const [pending, startTransition] = useTransition();
 
-  if (areas.length === 0 || !AREA_PAGES.has(pathname)) return null;
+  // A company with no areas only sees this where properties are listed, as the
+  // way in to building a list.
+  const inUse = areas.length > 0 || listCount > 0;
+  if (!VIEW_PAGES.has(pathname) || (!inUse && pathname !== "/admin/properties")) return null;
 
-  function choose(next: string[]) {
+  function choose(next: View) {
     startTransition(async () => {
-      setChosen(next);
-      await save(next);
+      setView(next);
+      await save(next.areas, next.myList);
     });
   }
 
+  const all = view.areas.length === 0 && !view.myList;
   const chip = (on: boolean) =>
     `rounded-full border px-3 py-1 text-sm transition-colors ${
       on ? "border-teal-700 bg-teal-700 text-white" : "border-black/10 text-zinc-600 hover:bg-black/5"
     }`;
 
   return (
-    <div className="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Areas shown" aria-busy={pending}>
+    <div className="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Properties shown" aria-busy={pending}>
       <span className="flex items-center gap-1.5 text-xs text-zinc-500">
-        Areas
-        <InfoTooltip text="Choose the areas you look after and the cleans, issues, stock, safety checks and tasks for everywhere else are put out of the way. Properties with no area yet always show. It only changes your own view." />
+        Show
+        <InfoTooltip text="Choose areas, your own list of properties, or both, and everything else is put out of the way. It stays until you change it, and only changes your own view. With an area chosen, properties not yet in any area show too." />
       </span>
-      <button type="button" aria-pressed={chosen.length === 0} onClick={() => choose([])} className={chip(chosen.length === 0)}>
+      <button type="button" aria-pressed={all} onClick={() => choose({ areas: [], myList: false })} className={chip(all)}>
         All
       </button>
       {areas.map((area) => {
-        const on = chosen.includes(area);
+        const on = view.areas.includes(area);
         return (
           <button
             key={area}
             type="button"
             aria-pressed={on}
-            onClick={() => choose(on ? chosen.filter((a) => a !== area) : [...chosen, area])}
+            onClick={() =>
+              choose({ ...view, areas: on ? view.areas.filter((a) => a !== area) : [...view.areas, area] })
+            }
             className={chip(on)}
           >
             {area}
           </button>
         );
       })}
+      {listCount > 0 && (
+        <button
+          type="button"
+          aria-pressed={view.myList}
+          onClick={() => choose({ ...view, myList: !view.myList })}
+          className={chip(view.myList)}
+        >
+          My list ({listCount})
+        </button>
+      )}
+      <Link href="/admin/properties/mine" className="px-1 py-1 text-sm text-teal-800 underline underline-offset-2">
+        {listCount > 0 ? "Edit list" : "Make my own list"}
+      </Link>
     </div>
   );
 }

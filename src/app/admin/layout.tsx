@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { loadSafetyAttention } from "@/lib/safetyOverview";
 import { getAreaView } from "@/lib/areas";
 import { AreaBar } from "@/components/AreaBar";
-import { saveViewAreas } from "./areaActions";
+import { saveView } from "./areaActions";
 import { logoutAction } from "../logout/actions";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -165,7 +165,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           same fix applies without a breakpoint split. */}
       <main className="px-4 pt-10 pb-[calc(3rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10">
         <SectionTabs sections={sections.map((s) => ({ key: s.key, tabs: s.tabs }))} />
-        <AreaBar areas={view.areas} selected={view.selected} save={saveViewAreas} />
+        <AreaBar
+          areas={view.areas}
+          selected={view.selected}
+          listCount={view.listCount}
+          myList={view.myList}
+          save={saveView}
+        />
         {children}
       </main>
     </div>

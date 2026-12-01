@@ -59,7 +59,7 @@ export default async function TasksPage({
       ...(show === "open" ? { status: { not: "DONE" as const } } : show === "done" ? { status: "DONE" as const } : {}),
       // Outside your areas is put out of the way, but never a task that is
       // yours, or one that isn't about a property at all.
-      ...(view.selected.length > 0
+      ...(view.filtered
         ? {
             AND: [
               {

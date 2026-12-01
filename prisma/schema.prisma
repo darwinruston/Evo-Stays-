@@ -214,6 +214,10 @@ model User {
   // Empty means everywhere. Their own choice: it hides nothing from anyone
   // else (see src/lib/areas.ts).
   viewAreas            String[]                @default([])
+  // Their own hand-picked properties ("My list"), and whether it is switched
+  // on. The list is kept while it is off, so it never has to be built twice.
+  viewPropertyIds      String[]                @default([])
+  viewMyList           Boolean                 @default(false)
   // Stamped into the login session (see src/auth.ts) and re-checked on every
   // request. Bumped whenever the password changes, which signs that person
   // out everywhere -- otherwise a reset would leave an old session working

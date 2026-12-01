@@ -3,10 +3,11 @@ import type { Prisma } from "@prisma/client";
 import { scopedDb, type ScopedPrismaClient } from "@/lib/prisma";
 import { AREA_MAX } from "@/lib/areas.shared";
 
-// Property areas: a company that covers a lot of ground puts each property in
-// a patch ("Sussex", "London"), and each person in the office chooses which
-// patches they see. The choice only tidies their own view. It is not a
-// permission: every property is still open to every member of staff.
+// Which properties a person in the office sees. A company that covers a lot of
+// ground puts each property in a patch ("Sussex", "London"); each person picks
+// patches, their own hand-picked list, or both. The choice only tidies their
+// own view. It is not a permission: every property is still open to every
+// member of staff.
 
 // Every area in use, alphabetically.
 export async function listAreas(db: ScopedPrismaClient, among: Prisma.PropertyWhereInput = {}): Promise<string[]> {
@@ -29,8 +30,13 @@ export function areaName(raw: unknown, existing: string[]): string | null {
 
 export type AreaView = {
   areas: string[];
-  // The areas this person has chosen. Empty means everywhere.
+  // The areas this person has chosen.
   selected: string[];
+  // How many properties are in their own list, and whether it is switched on.
+  listCount: number;
+  myList: boolean;
+  // Whether anything is being put out of sight at all.
+  filtered: boolean;
   // Add to a query on properties, or on anything that belongs to one
   // (property: view.property). Matches everything when nothing is chosen.
   property: Prisma.PropertyWhereInput;
@@ -41,16 +47,34 @@ export const getAreaView = cache(async (organizationId: string, userId: string):
   const db = scopedDb(organizationId);
   const [areas, user] = await Promise.all([
     listAreas(db),
-    db.user.findUnique({ where: { id: userId }, select: { viewAreas: true } }),
+    db.user.findUnique({
+      where: { id: userId },
+      select: { viewAreas: true, viewPropertyIds: true, viewMyList: true },
+    }),
   ]);
   // A chosen area that has since been renamed or emptied is simply forgotten.
   const selected = areas.filter((a) => user?.viewAreas.includes(a));
+  // Likewise a property that has been deleted.
+  const listIds = user?.viewPropertyIds.length
+    ? (await db.property.findMany({ where: { id: { in: user.viewPropertyIds } }, select: { id: true } })).map((p) => p.id)
+    : [];
+  const myList = listIds.length > 0 && !!user?.viewMyList;
+
+  // Everything in any of their choices.
+  const wanted: Prisma.PropertyWhereInput[] = [];
+  // With areas chosen, a property nobody has put in one yet shows too, so a
+  // newly imported one can't go unnoticed. Their own list is exactly what they
+  // picked.
+  if (selected.length > 0) wanted.push({ area: { in: selected } }, { area: null });
+  if (myList) wanted.push({ id: { in: listIds } });
+
   return {
     areas,
     selected,
-    // A property nobody has put in an area yet always shows, so a newly
-    // imported one can't go unnoticed.
-    property: selected.length > 0 ? { OR: [{ area: { in: selected } }, { area: null }] } : {},
+    listCount: listIds.length,
+    myList,
+    filtered: wanted.length > 0,
+    property: wanted.length > 0 ? { OR: wanted } : {},
   };
 });
 
