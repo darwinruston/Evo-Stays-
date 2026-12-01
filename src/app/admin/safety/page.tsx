@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
+import { getAreaView } from "@/lib/areas";
 import { formatDateOnly } from "@/lib/dateOnly";
 import { safetyStatusLabel } from "@/lib/safetyChecks";
 import { loadSafetyAttention, loadSafetyRest, type SafetyAttentionRow } from "@/lib/safetyOverview";
@@ -13,11 +14,12 @@ export const metadata = { title: "Health & safety" };
 // uploading the certificate) is done on the property's own Health & safety
 // tab, one click away from each row.
 export default async function SafetyOverviewPage() {
-  const { db } = await requireStaff();
+  const { session, db } = await requireStaff();
+  const view = await getAreaView(session.user.organizationId, session.user.id);
 
-  const attention = await loadSafetyAttention(db);
+  const attention = await loadSafetyAttention(db, view.property);
   const [rest, openTasks] = await Promise.all([
-    loadSafetyRest(db),
+    loadSafetyRest(db, view.property),
     attention.length === 0
       ? []
       : db.task.findMany({

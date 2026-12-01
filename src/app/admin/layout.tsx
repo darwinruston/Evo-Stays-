@@ -9,6 +9,9 @@ import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { unreadNotificationCount } from "@/lib/notificationViews";
 import { prisma } from "@/lib/prisma";
 import { loadSafetyAttention } from "@/lib/safetyOverview";
+import { getAreaView } from "@/lib/areas";
+import { AreaBar } from "@/components/AreaBar";
+import { saveViewAreas } from "./areaActions";
 import { logoutAction } from "../logout/actions";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -20,6 +23,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!onboardingDone && session.user.role === "ADMIN" && !session.user.impersonatedBy) {
     redirect("/onboarding");
   }
+  // The areas this person has chosen to see (see src/lib/areas.ts). The badges
+  // count only those, to match the pages behind them.
+  const view = await getAreaView(session.user.organizationId, session.user.id);
   // Notifications leads the right-hand group -- it's personal to whoever's
   // signed in, like the directories beside it, rather than a shared work
   // area. Built per request since the count is.
@@ -28,7 +34,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // the three never disagree about how much is outstanding.
   const [unread, openIssues, linenProblems, myOpenTasks, me, safetyAttention] = await Promise.all([
     unreadNotificationCount(db, session.user.id),
-    db.issue.count({ where: { status: { not: "RESOLVED" } } }),
+    db.issue.count({ where: { status: { not: "RESOLVED" }, property: view.property } }),
     // A problem the linen company has flagged and nobody has picked up yet.
     modules.laundry ? db.linenVisit.count({ where: { issueRaisedAt: { not: null }, issueResolvedAt: null } }) : 0,
     // Tasks given to you and not yet done, shown on the Operations heading and its Tasks tab.
@@ -36,7 +42,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     // Their photo, for the Profile link in the bar.
     db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true } }),
     // Health and safety checks overdue or coming up, for the flag on its tab.
-    loadSafetyAttention(db),
+    loadSafetyAttention(db, view.property),
   ]);
   // The main headings, each with the pages that belong under it. Stock,
   // Laundry and Invoices follow the company's own switches. A heading that
@@ -159,6 +165,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           same fix applies without a breakpoint split. */}
       <main className="px-4 pt-10 pb-[calc(3rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10">
         <SectionTabs sections={sections.map((s) => ({ key: s.key, tabs: s.tabs }))} />
+        <AreaBar areas={view.areas} selected={view.selected} save={saveViewAreas} />
         {children}
       </main>
     </div>

@@ -9,6 +9,7 @@ import { Prisma, PropertyManagement, PropertyType } from "@prisma/client";
 import { prisma, type ScopedPrismaClient } from "@/lib/prisma";
 import { correctionsFrom } from "@/lib/amenities";
 import { syncAmenities } from "@/lib/pms/sync";
+import { areaName, listAreas } from "@/lib/areas";
 import { requireStaff } from "@/lib/authz";
 import { assertModule } from "@/lib/modules";
 import type { ActionResult } from "@/lib/actionResult";
@@ -137,6 +138,7 @@ export async function createProperty(formData: FormData): Promise<ActionResult> 
       organizationId: session.user.organizationId,
       clientId,
       address,
+      area: areaName(formData.get("area"), await listAreas(db)),
       name: str(formData, "name"),
       nickname: str(formData, "nickname"),
       type: propertyType(formData),
@@ -166,8 +168,8 @@ export async function createProperty(formData: FormData): Promise<ActionResult> 
     await ensurePrimary(db, property.id);
   }
 
-  revalidatePath("/admin/properties");
-  revalidatePath(`/admin/clients/${clientId}`);
+  // The layout too: a new area adds a button to the bar.
+  revalidatePath("/admin", "layout");
   redirect(`/admin/properties/${property.id}`);
 }
 
@@ -194,6 +196,9 @@ export async function updateProperty(id: string, formData: FormData): Promise<Ac
       address,
       ...(before && before.address !== address ? { latitude: null, longitude: null } : {}),
       ...linenCompanyField(formData),
+      // Left as it is when the form didn't offer the box. Matched against the
+      // other properties' spellings, so its own capitals can be corrected.
+      ...(formData.has("area") ? { area: areaName(formData.get("area"), await listAreas(db, { id: { not: id } })) } : {}),
       name: str(formData, "name"),
       nickname: str(formData, "nickname"),
       type: propertyType(formData),
@@ -221,8 +226,7 @@ export async function updateProperty(id: string, formData: FormData): Promise<Ac
     summary: "Details updated",
   });
 
-  revalidatePath("/admin/properties");
-  revalidatePath(`/admin/properties/${id}`);
+  revalidatePath("/admin", "layout");
   revalidatePath(`/admin/clients/${property.clientId}`);
   redirect(`/admin/properties/${id}`);
 }

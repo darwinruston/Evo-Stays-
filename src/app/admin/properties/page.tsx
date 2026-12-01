@@ -4,15 +4,18 @@ import { propertyDisplayName } from "@/lib/address";
 import { PropertyCover } from "@/components/PropertyCover";
 import { button, card, inputCompact } from "@/lib/ui";
 import { KEY_AMENITIES, hasAmenity } from "@/lib/amenities";
+import { getAreaView } from "@/lib/areas";
 
 export const metadata = { title: "Properties" };
 
 export default async function PropertiesPage({ searchParams }: { searchParams: Promise<{ has?: string }> }) {
-  const { db } = await requireStaff();
+  const { session, db } = await requireStaff();
   const { has } = await searchParams;
+  const view = await getAreaView(session.user.organizationId, session.user.id);
   const wanted = KEY_AMENITIES.find((a) => a.id === has);
 
   const all = await db.property.findMany({
+    where: view.property,
     orderBy: [{ client: { name: "asc" } }, { createdAt: "asc" }],
     include: {
       client: { select: { id: true, name: true } },
@@ -25,9 +28,14 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">Properties</h1>
-        <Link href="/admin/properties/new" className={button("primary", "sm")}>
-          New property
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/admin/properties/areas" className={button("secondary", "sm")}>
+            Areas
+          </Link>
+          <Link href="/admin/properties/new" className={button("primary", "sm")}>
+            New property
+          </Link>
+        </div>
       </div>
 
       {all.length > 0 && (
@@ -74,7 +82,10 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
                 <PropertyCover path={p.images[0]?.path} alt={propertyDisplayName(p)} />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{propertyDisplayName(p)}</p>
-                  <p className="truncate text-sm text-zinc-500">{p.client.name}</p>
+                  <p className="text-sm text-zinc-500">
+                    {p.client.name}
+                    {p.area ? ` · ${p.area}` : ""}
+                  </p>
                 </div>
                 <span className="shrink-0 text-sm text-zinc-500">
                   {p.bedrooms ?? "?"} bed · sleeps {p.maxOccupancy ?? "?"}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
 import { getOrgModules } from "@/lib/modules";
+import { listAreas } from "@/lib/areas";
 import { PropertyForm } from "../PropertyForm";
 import { createProperty } from "../actions";
 
@@ -26,6 +27,7 @@ export default async function NewPropertyPage({
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
+  const areas = await listAreas(db);
 
   return (
     <div className="flex flex-col gap-6">
@@ -51,6 +53,7 @@ export default async function NewPropertyPage({
           defaultClientId={clientId}
           submitLabel="Create property"
           linenCompanies={linenCompanies}
+          areas={areas}
           showPhotos
         />
       )}

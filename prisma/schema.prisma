@@ -210,6 +210,10 @@ model User {
   // of always appearing in the app. Only has any effect once SMTP is
   // configured -- see src/lib/email.ts.
   emailNotifications   Boolean                 @default(true)
+  // The property areas this person has chosen to see in the office pages.
+  // Empty means everywhere. Their own choice: it hides nothing from anyone
+  // else (see src/lib/areas.ts).
+  viewAreas            String[]                @default([])
   // Stamped into the login session (see src/auth.ts) and re-checked on every
   // request. Bumped whenever the password changes, which signs that person
   // out everywhere -- otherwise a reset would leave an old session working
@@ -464,6 +468,10 @@ model Property {
   // underneath, so a PMS re-sync never overwrites this.
   nickname           String?
   address            String
+  // The patch this property is in, named by the company ("Sussex",
+  // "London"). Staff can choose to see only certain areas (see
+  // src/lib/areas.ts). Null means not sorted yet, and it is always shown.
+  area               String?
   // Set when the address was picked from an autocomplete rather than typed
   // freehand. Null if never matched to a location.
   latitude           Float?

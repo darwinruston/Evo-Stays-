@@ -11,6 +11,7 @@ import { isCleanFinished, sameDayCounts, sameDayLabel } from "@/lib/cleans";
 import { cleanPrep } from "@/lib/cleanPrep";
 import { turnoversFor } from "@/lib/turnover";
 import { toIsoDate, weekBounds } from "@/lib/schedule";
+import { getAreaView } from "@/lib/areas";
 
 export const metadata = { title: "Overview" };
 
@@ -18,18 +19,21 @@ export default async function AdminHomePage() {
   const { session, db } = await requireStaff();
   const modules = await getOrgModules(session.user.organizationId);
   const { start, end } = weekBounds();
+  // Everything but the client count follows the areas this person has chosen.
+  const { property: inArea } = await getAreaView(session.user.organizationId, session.user.id);
 
   const [clients, properties, upcoming, unscheduled, stockLevels, openIssues, thisWeek] = await Promise.all([
     db.client.count(),
-    db.property.count(),
-    db.clean.count({ where: { status: { in: ["PENDING", "IN_PROGRESS"] } } }),
+    db.property.count({ where: inArea }),
+    db.clean.count({ where: { status: { in: ["PENDING", "IN_PROGRESS"] }, property: inArea } }),
     // Still needs a slot -- the one number here that means something is
     // waiting to be scheduled.
-    db.clean.count({ where: { status: "PENDING", scheduledFor: null } }),
+    db.clean.count({ where: { status: "PENDING", scheduledFor: null, property: inArea } }),
     // "Low" compares two columns on the same row, which SQLite can't express
     // in a where clause without raw SQL -- filtered in JS instead, see
     // src/lib/stock.ts.
     db.propertyStockLevel.findMany({
+      where: { property: inArea },
       select: {
         propertyId: true,
         band: true,
@@ -39,9 +43,9 @@ export default async function AdminHomePage() {
         },
       },
     }),
-    db.issue.count({ where: { status: { not: "RESOLVED" } } }),
+    db.issue.count({ where: { status: { not: "RESOLVED" }, property: inArea } }),
     db.clean.findMany({
-      where: { scheduledFor: { gte: start, lt: end }, status: { not: "CANCELLED" } },
+      where: { scheduledFor: { gte: start, lt: end }, status: { not: "CANCELLED" }, property: inArea },
       orderBy: { scheduledFor: "asc" },
       include: {
         property: {

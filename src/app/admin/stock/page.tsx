@@ -6,17 +6,20 @@ import { bandFromDb, isRunningLow } from "@/lib/stock";
 import { groupByStockZone } from "@/lib/stockZones";
 import { StockLevelIndicator } from "@/components/StockLevelIndicator";
 import { card } from "@/lib/ui";
+import { getAreaView } from "@/lib/areas";
 
 export const metadata = { title: "Stock" };
 
 export default async function StockOverviewPage() {
-  const { db } = await requireStaff();
+  const { session, db } = await requireStaff();
+  const { property: inArea } = await getAreaView(session.user.organizationId, session.user.id);
 
   // Every configured level, not just low ones -- filtering happens here in
   // JS rather than in the query, since "low" is a comparison between two
   // columns on the same row (SQLite can't express that in a where clause
   // without raw SQL, and this list is small enough that it doesn't matter).
   const levels = await db.propertyStockLevel.findMany({
+    where: { property: inArea },
     include: {
       stockItem: true,
       property: { select: { id: true, nickname: true, name: true, address: true, amenities: true, amenitiesCheckedAt: true, amenitiesSyncedAt: true, amenityAdded: true, amenityRemoved: true, client: { select: { name: true } } } },

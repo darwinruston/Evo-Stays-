@@ -8,6 +8,7 @@ import { TasksHeader } from "@/components/TaskForm";
 import { TaskFilters } from "@/components/TaskFilters";
 import { TASK_GRID, TaskRow } from "@/components/TaskRow";
 import { card } from "@/lib/ui";
+import { getAreaView } from "@/lib/areas";
 import { createTask } from "./actions";
 
 export const metadata = { title: "Tasks" };
@@ -22,6 +23,7 @@ export default async function TasksPage({
 }) {
   const { session, db } = await requireStaff();
   const { who: whoParam, show: showParam } = await searchParams;
+  const view = await getAreaView(session.user.organizationId, session.user.id);
 
   const [people, propertyRows] = await Promise.all([
     db.user.findMany({
@@ -55,6 +57,21 @@ export default async function TasksPage({
             ? { parentId: null }
             : { assignees: { some: { userId: who } } }),
       ...(show === "open" ? { status: { not: "DONE" as const } } : show === "done" ? { status: "DONE" as const } : {}),
+      // Outside your areas is put out of the way, but never a task that is
+      // yours, or one that isn't about a property at all.
+      ...(view.selected.length > 0
+        ? {
+            AND: [
+              {
+                OR: [
+                  { propertyId: null },
+                  { property: view.property },
+                  { assignees: { some: { userId: session.user.id } } },
+                ],
+              },
+            ],
+          }
+        : {}),
     },
     include: {
       assignees: { select: { user: { select: { id: true, name: true } } } },

@@ -6,6 +6,7 @@ import { AccessFields } from "@/components/AccessFields";
 import { PROPERTY_TYPE_LABELS } from "@/lib/accessOptions";
 import { MANAGEMENT_HINTS, MANAGEMENT_TYPES, managementLabel } from "@/lib/safetyChecks";
 import { button, inputCompact } from "@/lib/ui";
+import { AREA_MAX } from "@/lib/areas.shared";
 
 type PropertyFields = {
   id: string;
@@ -13,6 +14,7 @@ type PropertyFields = {
   name: string | null;
   nickname: string | null;
   address: string;
+  area: string | null;
   type: string;
   management: string;
   bedrooms: number | null;
@@ -39,6 +41,7 @@ export function PropertyForm({
   submitLabel,
   showPhotos = false,
   linenCompanies = [],
+  areas = [],
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   property?: PropertyFields;
@@ -49,6 +52,8 @@ export function PropertyForm({
   // The laundry/linen companies that could supply this property. Empty (or
   // laundry switched off for the company) hides the choice altogether.
   linenCompanies?: { id: string; name: string }[];
+  // The areas already in use, offered as the name is typed.
+  areas?: string[];
 }) {
   const selected = parseAccessOptions(property?.accessOptions);
 
@@ -123,6 +128,28 @@ export function PropertyForm({
           defaultValue={property?.address ?? ""}
           className={inputCompact}
         />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="area" className="text-sm font-medium">
+          Area
+        </label>
+        <input
+          id="area"
+          name="area"
+          list="area-names"
+          maxLength={AREA_MAX}
+          autoComplete="off"
+          defaultValue={property?.area ?? ""}
+          placeholder="e.g. Sussex"
+          className={inputCompact}
+        />
+        <datalist id="area-names">
+          {areas.map((a) => (
+            <option key={a} value={a} />
+          ))}
+        </datalist>
+        <p className="text-xs text-zinc-500">Optional: the patch it is in, so the team can show only the areas they look after.</p>
       </div>
 
       <div className="flex flex-col gap-1.5">

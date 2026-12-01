@@ -6,6 +6,7 @@ import { propertyDisplayName } from "@/lib/address";
 import { sortIssuesByUrgency } from "@/lib/issues";
 import { IssueList, toIssueRow } from "@/components/IssueList";
 import { button } from "@/lib/ui";
+import { getAreaView } from "@/lib/areas";
 
 export const metadata = { title: "Issues" };
 
@@ -24,15 +25,17 @@ export default async function IssuesPage({
 }: {
   searchParams: Promise<{ view?: string; propertyId?: string }>;
 }) {
-  const { db } = await requireStaff();
+  const { session, db } = await requireStaff();
   const { view: rawView, propertyId } = await searchParams;
+  const { property: inArea } = await getAreaView(session.user.organizationId, session.user.id);
   // Own keys only, so ?view=toString falls back to "open" rather than
   // matching an inherited property.
   const view: View = rawView && Object.hasOwn(VIEWS, rawView) ? (rawView as View) : "open";
 
   const [issues, property] = await Promise.all([
     db.issue.findMany({
-      where: { ...VIEWS[view].where, ...(propertyId ? { propertyId } : {}) },
+      // Asking for one property shows it wherever it is.
+      where: { ...VIEWS[view].where, ...(propertyId ? { propertyId } : { property: inArea }) },
       orderBy: { createdAt: "desc" },
       include: {
         property: { select: { nickname: true, name: true, address: true } },

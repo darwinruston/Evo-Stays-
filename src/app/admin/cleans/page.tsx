@@ -9,6 +9,7 @@ import { button } from "@/lib/ui";
 import { CLEAN_STATUS_LABELS, isCleanFinished, sameDayCounts, sameDayLabel } from "@/lib/cleans";
 import { cleanPrep } from "@/lib/cleanPrep";
 import { turnoversFor } from "@/lib/turnover";
+import { getAreaView } from "@/lib/areas";
 
 export const metadata = { title: "Cleans" };
 
@@ -17,12 +18,15 @@ export default async function CleansPage({
 }: {
   searchParams: Promise<{ status?: string; propertyId?: string; cleanerId?: string }>;
 }) {
-  const { db } = await requireStaff();
+  const { session, db } = await requireStaff();
   const { status, propertyId, cleanerId } = await searchParams;
+  const { property: inArea } = await getAreaView(session.user.organizationId, session.user.id);
 
   const where: Prisma.CleanWhereInput = {};
   if (status && Object.hasOwn(CLEAN_STATUS_LABELS, status)) where.status = status as CleanStatus;
+  // Asking for one property shows it wherever it is.
   if (propertyId) where.propertyId = propertyId;
+  else where.property = inArea;
   if (cleanerId === "unassigned") where.assignedToId = null;
   else if (cleanerId) where.assignedToId = cleanerId;
 
@@ -58,6 +62,7 @@ export default async function CleansPage({
       },
     }),
     db.property.findMany({
+      where: propertyId ? { OR: [inArea, { id: propertyId }] } : inArea,
       orderBy: [{ client: { name: "asc" } }, { createdAt: "asc" }],
       select: { id: true, nickname: true, name: true, address: true, client: { select: { name: true } } },
     }),

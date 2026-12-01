@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { ScopedPrismaClient } from "@/lib/prisma";
 import { propertyDisplayName } from "@/lib/address";
 import { todayDateOnly } from "@/lib/dateOnly";
@@ -24,10 +25,15 @@ export type SafetyAttentionRow = {
   intervalMonths: number;
 };
 
-export async function loadSafetyAttention(db: ScopedPrismaClient, now = new Date()): Promise<SafetyAttentionRow[]> {
+export async function loadSafetyAttention(
+  db: ScopedPrismaClient,
+  // Which properties to look at: all of them unless narrowed to some areas.
+  where: Prisma.PropertyWhereInput = {},
+  now = new Date(),
+): Promise<SafetyAttentionRow[]> {
   const horizon = new Date(todayDateOnly(now).getTime() + WIDEST_LEAD_DAYS * 86_400_000);
   const checks = await db.propertySafetyCheck.findMany({
-    where: { notApplicable: false, dueOn: { not: null, lte: horizon } },
+    where: { notApplicable: false, dueOn: { not: null, lte: horizon }, property: where },
     select: {
       id: true,
       templateKey: true,
@@ -72,9 +78,11 @@ export type SafetyNotRecordedRow = { propertyId: string; propertyName: string; t
 // problem to chase) and how many are up to date.
 export async function loadSafetyRest(
   db: ScopedPrismaClient,
+  where: Prisma.PropertyWhereInput = {},
   now = new Date(),
 ): Promise<{ notRecorded: SafetyNotRecordedRow[]; upToDate: number }> {
   const properties = await db.property.findMany({
+    where,
     orderBy: { createdAt: "asc" },
     select: {
       id: true,

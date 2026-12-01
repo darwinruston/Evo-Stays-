@@ -8,6 +8,7 @@ import { buildMonthGrid, calendarDayKey, isDateOnly, toIsoDate } from "@/lib/sch
 import { badge, button, card } from "@/lib/ui";
 import { currentRegion } from "@/lib/region";
 import { InfoTooltip } from "@/components/InfoTooltip";
+import { getAreaView } from "@/lib/areas";
 
 export const metadata = { title: "Calendar" };
 
@@ -25,8 +26,9 @@ export default async function AdminCalendarPage({
 }: {
   searchParams: Promise<{ month?: string; day?: string }>;
 }) {
-  const { db } = await requireStaff();
+  const { session, db } = await requireStaff();
   const { month: rawMonth, day: rawDay } = await searchParams;
+  const { property: inArea } = await getAreaView(session.user.organizationId, session.user.id);
   const { year, monthIndex0 } = parseMonth(rawMonth);
   const month = monthParam(year, monthIndex0);
 
@@ -45,7 +47,7 @@ export default async function AdminCalendarPage({
 
   const [cleans, unavailable] = await Promise.all([
     db.clean.findMany({
-      where: { scheduledFor: { gte: from, lt: to } },
+      where: { scheduledFor: { gte: from, lt: to }, property: inArea },
       select: {
         id: true,
         status: true,

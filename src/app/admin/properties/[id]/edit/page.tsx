@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/authz";
 import { getOrgModules } from "@/lib/modules";
 import { propertyDisplayName } from "@/lib/address";
+import { listAreas } from "@/lib/areas";
 import { PropertyForm } from "../../PropertyForm";
 import { updateProperty, deleteProperty } from "../../actions";
 
@@ -25,6 +26,7 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
     include: { client: { select: { id: true, name: true } } },
   });
   if (!property) notFound();
+  const areas = await listAreas(db);
 
   return (
     <div className="flex flex-col gap-8">
@@ -42,6 +44,7 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
         clients={[property.client]}
         submitLabel="Save changes"
         linenCompanies={linenCompanies}
+        areas={areas}
       />
 
       <section className="flex flex-col items-start gap-2 border-t border-black/5 pt-6">
