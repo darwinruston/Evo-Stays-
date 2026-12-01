@@ -9,7 +9,7 @@ import { Prisma, PropertyManagement, PropertyType } from "@prisma/client";
 import { prisma, type ScopedPrismaClient } from "@/lib/prisma";
 import { correctionsFrom } from "@/lib/amenities";
 import { syncAmenities } from "@/lib/pms/sync";
-import { areaName, listAreas } from "@/lib/areas";
+import { areaName, followRenamedAreas, listAreas } from "@/lib/areas";
 import { requireStaff } from "@/lib/authz";
 import { assertModule } from "@/lib/modules";
 import type { ActionResult } from "@/lib/actionResult";
@@ -188,7 +188,7 @@ export async function updateProperty(id: string, formData: FormData): Promise<Ac
 
   // A changed address has to be found on the map again (see geocodeAddress):
   // the stored position belongs to the old one.
-  const before = await db.property.findUnique({ where: { id }, select: { address: true } });
+  const before = await db.property.findUnique({ where: { id }, select: { address: true, area: true } });
 
   const property = await db.property.update({
     where: { id },
@@ -215,6 +215,8 @@ export async function updateProperty(id: string, formData: FormData): Promise<Ac
       notes: str(formData, "notes"),
     },
   });
+
+  if (before) await followRenamedAreas(db, [before.area], property.area);
 
   // One line for the whole edit rather than a field-by-field diff -- this
   // app doesn't have generic diffing anywhere else, and "who touched this

@@ -53,3 +53,25 @@ export const getAreaView = cache(async (organizationId: string, userId: string):
     property: selected.length > 0 ? { OR: [{ area: { in: selected } }, { area: null }] } : {},
   };
 });
+
+// A person's choice should only change when they change it, so renaming or
+// merging an area carries it across. Call after properties have been moved from
+// the areas in `from` to `to`: where nothing is left in an old area, whoever was
+// watching it now watches the new one.
+export async function followRenamedAreas(db: ScopedPrismaClient, from: (string | null)[], to: string | null): Promise<void> {
+  if (!to) return;
+  for (const old of new Set(from)) {
+    if (!old || old === to) continue;
+    if ((await db.property.count({ where: { area: old } })) > 0) continue;
+    const watching = await db.user.findMany({
+      where: { viewAreas: { has: old } },
+      select: { id: true, viewAreas: true },
+    });
+    for (const user of watching) {
+      await db.user.update({
+        where: { id: user.id },
+        data: { viewAreas: [...new Set(user.viewAreas.map((a) => (a === old ? to : a)))] },
+      });
+    }
+  }
+}
