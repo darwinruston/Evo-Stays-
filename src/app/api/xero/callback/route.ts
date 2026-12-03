@@ -1,8 +1,9 @@
 import { timingSafeEqual } from "crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/authz";
 import { logAudit } from "@/lib/audit";
 import { exchangeCode, xeroRedirectUri } from "@/lib/xero";
+import { sameSiteRedirect } from "@/lib/sameSiteRedirect";
 
 function same(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -15,7 +16,7 @@ function same(a: string, b: string): boolean {
 export async function GET(req: NextRequest) {
   const { session, db } = await requireAdmin();
   const back = (result: string) => {
-    const res = NextResponse.redirect(new URL(`/admin/settings?xero=${result}`, req.url));
+    const res = sameSiteRedirect(`/admin/settings?xero=${result}`);
     res.cookies.delete({ name: "xero_state", path: "/api/xero" });
     return res;
   };

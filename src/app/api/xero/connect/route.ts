@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/authz";
 import { xeroAuthorizeUrl, xeroConfigured, xeroRedirectUri } from "@/lib/xero";
+import { sameSiteRedirect } from "@/lib/sameSiteRedirect";
 
 // Starts connecting a company to Xero: sends the signed-in admin to Xero's own
 // sign-in page. The random "state" is kept in a cookie and checked when Xero
@@ -9,7 +10,7 @@ import { xeroAuthorizeUrl, xeroConfigured, xeroRedirectUri } from "@/lib/xero";
 // attach their Xero account to this company.
 export async function GET(req: NextRequest) {
   await requireAdmin();
-  if (!xeroConfigured()) return NextResponse.redirect(new URL("/admin/settings?xero=notconfigured", req.url));
+  if (!xeroConfigured()) return sameSiteRedirect("/admin/settings?xero=notconfigured");
 
   const state = randomBytes(24).toString("hex");
   const res = NextResponse.redirect(xeroAuthorizeUrl(xeroRedirectUri(new URL(req.url).origin), state));

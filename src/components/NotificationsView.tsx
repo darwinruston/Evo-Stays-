@@ -24,12 +24,15 @@ export async function NotificationsView({
   userId,
   emptyText = "Nothing yet. You'll see changes to your cleans here as they happen.",
   section,
+  gone = false,
 }: {
   db: ScopedPrismaClient;
   userId: string;
   emptyText?: string;
   // The section being shown, where the page has them.
   section?: NotificationSection;
+  // Sent back here because what a notification was about can't be opened.
+  gone?: boolean;
 }) {
   const shown = NOTIFICATION_SECTIONS.find((s) => s.key === section);
   const [notifications, user, unreadTotal, unreadIn] = await Promise.all([
@@ -91,6 +94,12 @@ export async function NotificationsView({
             ))}
           </ul>
         </nav>
+      )}
+
+      {gone && (
+        <p role="status" className={card("border-l-4 border-amber-400 p-4 text-sm text-zinc-700")}>
+          That one can no longer be opened. It may have been deleted, put on hold or given to someone else.
+        </p>
       )}
 
       {notifications.length === 0 ? (

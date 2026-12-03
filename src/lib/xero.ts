@@ -38,10 +38,12 @@ export function xeroConfigured(): boolean {
 }
 
 // The exact address registered in Xero's developer portal for this app. APP_URL
-// when it is set (the public address of this server), otherwise the address the
-// request came in on.
+// when it is set (the public address of this server), then the sign-in address,
+// and only then the address the request came in on, which on the live server is
+// the one it listens on rather than the public one.
 export function xeroRedirectUri(requestOrigin: string): string {
-  const base = (process.env.APP_URL ?? requestOrigin).replace(/\/+$/, "");
+  const signInOrigin = process.env.AUTH_URL ? new URL(process.env.AUTH_URL).origin : null;
+  const base = (process.env.APP_URL ?? signInOrigin ?? requestOrigin).replace(/\/+$/, "");
   return `${base}/api/xero/callback`;
 }
 

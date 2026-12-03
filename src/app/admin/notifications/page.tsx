@@ -6,9 +6,9 @@ import { NOTIFICATION_SECTIONS, isNotificationSection } from "@/lib/notification
 
 export const metadata = { title: "Notifications" };
 
-export default async function AdminNotificationsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+export default async function AdminNotificationsPage({ searchParams }: { searchParams: Promise<{ show?: string; gone?: string }> }) {
   const { session, db } = await requireStaff();
-  const { show } = await searchParams;
+  const { show, gone } = await searchParams;
 
   // Arriving without a section opens the first with something unread. It goes
   // into the address, so marking things read does not move you elsewhere.
@@ -18,5 +18,5 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
     redirect(`/admin/notifications?show=${first.key}`);
   }
 
-  return <NotificationsView db={db} userId={session.user.id} section={show} />;
+  return <NotificationsView db={db} userId={session.user.id} section={show} gone={gone === "1"} />;
 }
