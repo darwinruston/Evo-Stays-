@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { PendingButton } from "@/components/PendingButton";
+import { InfoTooltip } from "@/components/InfoTooltip";
 import type { ScopedPrismaClient } from "@/lib/prisma";
 import { emailConfigured } from "@/lib/email";
 import { formatScheduledFor } from "@/lib/schedule";
 import { button, card } from "@/lib/ui";
-import { markAllNotificationsRead, setEmailNotifications } from "@/app/notifications/actions";
-import { unreadNotificationCount } from "@/lib/notificationViews";
+import { markAllNotificationsRead, markSectionRead, setEmailNotifications } from "@/app/notifications/actions";
+import { unreadBySection, unreadNotificationCount } from "@/lib/notificationViews";
+import { NOTIFICATION_SECTIONS, kindsIn, type NotificationSection } from "@/lib/notificationSections";
 import { vapidPublicKey } from "@/lib/push";
 import { PushToggle } from "@/components/PushToggle";
 
@@ -13,21 +16,26 @@ import { PushToggle } from "@/components/PushToggle";
 // still in the Activity log for anything that needs digging up.
 const LIST_LIMIT = 50;
 
-// The whole Notifications page body, shared by /admin/notifications and
-// /cleaner/notifications -- the only difference between the two is which
-// layout wraps it, so the page files are just a heading and this.
+// The whole Notifications page body, shared by every area's page. The office's
+// is split into sections (see src/lib/notificationSections.ts); cleaners and
+// linen companies get few enough kinds for one list.
 export async function NotificationsView({
   db,
   userId,
   emptyText = "Nothing yet. You'll see changes to your cleans here as they happen.",
+  section,
 }: {
   db: ScopedPrismaClient;
   userId: string;
   emptyText?: string;
+  // The section being shown, where the page has them.
+  section?: NotificationSection;
 }) {
-  const [notifications, user, unread] = await Promise.all([
+  const shown = NOTIFICATION_SECTIONS.find((s) => s.key === section);
+  const [notifications, user, unreadTotal, unreadIn] = await Promise.all([
     db.notification.findMany({
-      where: { userId },
+      // Each section has its own limit, so a busy one cannot crowd out another.
+      where: { userId, ...(shown ? { kind: { in: kindsIn(shown.key) } } : {}) },
       orderBy: { createdAt: "desc" },
       take: LIST_LIMIT,
     }),
@@ -36,23 +44,57 @@ export async function NotificationsView({
     // number as the nav badge, so "Mark all as read" is always there to
     // clear it, even when the unread ones have scrolled out of the list.
     unreadNotificationCount(db, userId),
+    shown ? unreadBySection(db, userId) : null,
   ]);
+  const unread = shown && unreadIn ? unreadIn[shown.key] : unreadTotal;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-lg font-semibold tracking-tight sm:text-2xl">Notifications</h1>
+        <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight sm:text-2xl">
+          Notifications
+          {shown && (
+            <InfoTooltip text="Health and safety reminders are under Tasks. Problems reported at properties, including by the linen company, are under Issues." />
+          )}
+        </h1>
         {unread > 0 && (
-          <form action={markAllNotificationsRead}>
+          <form action={shown ? markSectionRead.bind(null, shown.key) : markAllNotificationsRead}>
             <PendingButton className={button("secondary", "sm")}>
-              Mark all as read
+              {shown ? "Mark these as read" : "Mark all as read"}
             </PendingButton>
           </form>
         )}
       </div>
 
+      {shown && unreadIn && (
+        <nav aria-label="Kinds of notification" className="border-b border-black/10">
+          <ul className="-mb-px flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {NOTIFICATION_SECTIONS.map((s) => (
+              <li key={s.key} className="shrink-0">
+                <Link
+                  href={`?show=${s.key}`}
+                  replace
+                  aria-current={s.key === shown.key ? "page" : undefined}
+                  className={`flex items-center gap-1.5 border-b-2 px-2 py-2.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-3 ${
+                    s.key === shown.key ? "border-teal-700 text-teal-900" : "border-transparent text-zinc-500 hover:text-zinc-900"
+                  }`}
+                >
+                  {s.label}
+                  {unreadIn[s.key] > 0 && (
+                    <span className="rounded-full bg-teal-700 px-1.5 text-xs leading-5 text-white">
+                      {unreadIn[s.key] > 99 ? "99+" : unreadIn[s.key]}
+                      <span className="sr-only"> unread</span>
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
       {notifications.length === 0 ? (
-        <p className="text-sm text-zinc-600">{emptyText}</p>
+        <p className="text-sm text-zinc-600">{shown ? shown.empty : emptyText}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {notifications.map((n) => (

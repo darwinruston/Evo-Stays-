@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { scopedDb } from "@/lib/prisma";
+import { isNotificationSection, kindsIn } from "@/lib/notificationSections";
 
 // Shared by admin/office and cleaners -- every one of these only ever
 // touches the caller's own notifications, so there's no role check beyond
@@ -27,6 +28,17 @@ export async function markAllNotificationsRead() {
   const { session, db } = await requireUser();
   await db.notification.updateMany({
     where: { userId: session.user.id, readAt: null },
+    data: { readAt: new Date() },
+  });
+  revalidateNotificationViews();
+}
+
+// Just one section of the office's page, leaving the others still unread.
+export async function markSectionRead(section: string) {
+  const { session, db } = await requireUser();
+  if (!isNotificationSection(section)) return;
+  await db.notification.updateMany({
+    where: { userId: session.user.id, readAt: null, kind: { in: kindsIn(section) } },
     data: { readAt: new Date() },
   });
   revalidateNotificationViews();
