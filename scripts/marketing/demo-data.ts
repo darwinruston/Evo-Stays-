@@ -4,6 +4,9 @@
 //
 //   npx tsx scripts/marketing/demo-data.ts
 //
+// Add --tour for the welcome tour's pictures (see tour.mjs): two visits part
+// way through and a few notifications, which the website's pictures leave out.
+//
 // For a local database only: it refuses to run in production.
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
@@ -91,7 +94,7 @@ async function main() {
   });
 
   const person = (name: string, email: string, role: "ADMIN" | "OFFICE" | "CLEANER" | "LINEN", extra = {}) =>
-    db.user.create({ data: { organizationId, name, email, role, passwordHash, ...extra } });
+    db.user.create({ data: { organizationId, name, email, role, passwordHash, tourSeenAt: new Date(), ...extra } });
   const sam = await person("Sam Taylor", "showcase.admin@evostays.test", "ADMIN");
   const alex = await person("Alex Morgan", "showcase.office@evostays.test", "OFFICE");
   const priya = await person("Priya Shah", "showcase.priya@evostays.test", "CLEANER", { hourlyRate: 14.5 });
@@ -216,6 +219,40 @@ async function main() {
   await check("showcase-quay", "insurance", "Building and liability insurance", 12, -290, 75);
   await check("showcase-dockside", "gas-safety", "Gas safety certificate", 12, -60, 305);
   await check("showcase-riverside", "fire-risk", "Fire risk assessment", 12, -120, 245);
+
+  if (process.argv.includes("--tour")) {
+    // Marcus is checked in at two places: one waiting for its before photos,
+    // one that has got as far as the stock count.
+    for (const [id, propertyId, photographed] of [
+      ["showcase-tour-photos", "showcase-millstone", false],
+      ["showcase-tour-stock", "showcase-dockside", true],
+    ] as const) {
+      await clean(id, propertyId, marcus.id, day(0, 10), { status: "IN_PROGRESS", arrivedAt: day(0, 10, 2) });
+      const log = await db.cleanLog.create({
+        data: { organizationId, cleanId: id, recordedById: marcus.id, teamSize: 1, arrivedAt: day(0, 10, 2) },
+      });
+      if (!photographed) continue;
+      for (const stage of ["BEFORE", "AFTER"] as const) {
+        await db.cleanPhoto.create({ data: { organizationId, logId: log.id, stage, path: `${id}/${stage}.png` } });
+      }
+    }
+    // Made-up codes, so the way in does not read "Not added yet".
+    for (const p of places) {
+      await db.property.update({ where: { id: p.id }, data: { accessCodes: { KEY_SAFE: "1234" } } });
+    }
+    // One van cannot cover London and the Peak District in a day, so the
+    // delivery schedule shows only the places near each other.
+    await db.property.updateMany({ where: { clientId: harbour.id }, data: { laundryFacilityId: null } });
+    const linen = await db.user.findUniqueOrThrow({ where: { email: "showcase.linen@evostays.test" } });
+    for (const [userId, kind, title, body] of [
+      [priya.id, "CLEAN_ASSIGNED", "New clean: Riverside Loft", "In three days at 11:00"],
+      [priya.id, "CLEAN_RESCHEDULED", "Clean moved: Dockside Studio", "Now tomorrow at 10:30"],
+      [linen.id, "CLEAN_RESCHEDULED", "Clean moved: Weir House", "Now tomorrow at 11:00"],
+      [linen.id, "CLEAN_CANCELLED", "Clean cancelled: Quay Penthouse", "No linen needed that day"],
+    ] as const) {
+      await db.notification.create({ data: { organizationId, userId, kind, title, body, href: "/" } });
+    }
+  }
 
   // What the background timer would do within ten minutes: turn the dates that
   // are due into tasks, so the demo shows them straight away.

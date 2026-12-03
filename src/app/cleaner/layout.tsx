@@ -5,6 +5,7 @@ import { vapidPublicKey } from "@/lib/push";
 import { DeviceSetupBanner } from "@/components/DeviceSetupBanner";
 import { EvoTick } from "@/components/EvoTick";
 import { NavMenu } from "@/components/NavMenu";
+import { WelcomeTour } from "@/components/WelcomeTour";
 import { unreadNotificationCount } from "@/lib/notificationViews";
 import { logoutAction } from "../logout/actions";
 
@@ -20,7 +21,7 @@ export default async function CleanerLayout({ children }: { children: React.Reac
   const { session, db } = await requireCleaner();
   const unread = await unreadNotificationCount(db, session.user.id);
   const modules = await getOrgModules(session.user.organizationId);
-  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true } });
+  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true, tourSeenAt: true } });
   const items = [...NAV.filter((item) => item.href !== "/cleaner/laundry" || modules.laundry), { href: "/cleaner/notifications", icon: "bell" as const, label: "Notifications", count: unread, countLabel: "unread" }, { href: "/cleaner/profile", label: "Profile", avatar: { name: me?.name ?? session.user.name ?? "Profile", photoPath: me?.photoPath ?? null } }];
 
   return (
@@ -46,6 +47,11 @@ export default async function CleanerLayout({ children }: { children: React.Reac
         </div>
         {children}
       </main>
+      {/* Opens by itself for a new cleaner. An admin looking in here has their
+          own tour in the office pages. */}
+      {me && !me.tourSeenAt && session.user.role === "CLEANER" && !session.user.impersonatedBy && (
+        <WelcomeTour organizationId={session.user.organizationId} role="CLEANER" autoOpen />
+      )}
     </div>
   );
 }

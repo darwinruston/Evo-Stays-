@@ -46,7 +46,13 @@ export async function resetPassword(
     // old password was used.
     await tx.user.update({
       where: { id: user.id },
-      data: { passwordHash, invitePending: false, sessionVersion: { increment: 1 } },
+      data: {
+        passwordHash,
+        invitePending: false,
+        sessionVersion: { increment: 1 },
+        // Finishing an invite this way is still their first time in.
+        ...(user.invitePending ? { tourSeenAt: null } : {}),
+      },
     });
     await tx.passwordResetToken.update({ where: { id: resetToken.id }, data: { usedAt: new Date() } });
   });

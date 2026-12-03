@@ -7,6 +7,7 @@ import { DeviceSetupBanner } from "@/components/DeviceSetupBanner";
 import { Avatar } from "@/components/Avatar";
 import { BellIcon } from "@/components/Icons";
 import { EvoTick } from "@/components/EvoTick";
+import { WelcomeTour } from "@/components/WelcomeTour";
 import { button } from "@/lib/ui";
 import { logoutAction } from "../logout/actions";
 
@@ -15,7 +16,7 @@ import { logoutAction } from "../logout/actions";
 export default async function LinenLayout({ children }: { children: React.ReactNode }) {
   const { session, db } = await requireLinen();
   const unread = await unreadNotificationCount(db, session.user.id);
-  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true } });
+  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true, tourSeenAt: true } });
 
   return (
     <div className="min-h-screen">
@@ -58,6 +59,9 @@ export default async function LinenLayout({ children }: { children: React.ReactN
         </div>
         {children}
       </main>
+      {me && !me.tourSeenAt && !session.user.impersonatedBy && (
+        <WelcomeTour organizationId={session.user.organizationId} role="LINEN" autoOpen />
+      )}
     </div>
   );
 }

@@ -38,7 +38,7 @@ export async function acceptInvite(token: string, _prev: string | undefined, for
       data: { usedAt: new Date() },
     });
     if (used.count !== 1) return false;
-    await tx.user.update({ where: { id: user.id }, data: { name, passwordHash, invitePending: false } });
+    await tx.user.update({ where: { id: user.id }, data: { name, passwordHash, invitePending: false, tourSeenAt: null } });
     return true;
   });
   if (!claimed) return DEAD_LINK;

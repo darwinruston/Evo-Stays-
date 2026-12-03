@@ -18,6 +18,7 @@ export function ProfileView({
   organisationName,
   passwordChanged,
   canChangePassword,
+  tour,
 }: {
   name: string;
   email: string;
@@ -26,6 +27,8 @@ export function ProfileView({
   organisationName: string | null;
   passwordChanged: boolean;
   canChangePassword: boolean;
+  // The button that shows the welcome tour again.
+  tour: React.ReactNode;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
@@ -86,6 +89,14 @@ export function ProfileView({
             A password can&apos;t be changed while you are viewing this account as support.
           </p>
         )}
+      </section>
+
+      <section className={card("flex flex-wrap items-center justify-between gap-3 p-5 ring-1 ring-black/[0.04]")} aria-labelledby="tour-heading">
+        <h2 id="tour-heading" className="flex items-center gap-2 text-base font-semibold">
+          Welcome tour
+          <InfoTooltip text="A few slides with pictures on how to do the main things." />
+        </h2>
+        {tour}
       </section>
     </div>
   );

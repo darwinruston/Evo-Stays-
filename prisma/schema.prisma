@@ -218,6 +218,9 @@ model User {
   // on. The list is kept while it is off, so it never has to be built twice.
   viewPropertyIds      String[]                @default([])
   viewMyList           Boolean                 @default(false)
+  // When they finished or skipped the welcome tour (see src/lib/tour.ts).
+  // Empty means it opens by itself the next time they sign in.
+  tourSeenAt           DateTime?
   // Stamped into the login session (see src/auth.ts) and re-checked on every
   // request. Bumped whenever the password changes, which signs that person
   // out everywhere -- otherwise a reset would leave an old session working

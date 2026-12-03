@@ -88,6 +88,19 @@ export async function sendOwnResetLink(): Promise<string> {
   return `We've sent a reset link to ${user.email}. It works once and expires in an hour.`;
 }
 
+// The signed-in person has finished or skipped the welcome tour, so it stops
+// opening by itself. Support staff viewing as somebody leave it alone: that
+// person has not seen it.
+export async function finishTour(): Promise<void> {
+  const session = await auth();
+  if (!session?.user || session.user.impersonatedBy) return;
+  // updateMany: no error if the row has gone in the meantime.
+  await scopedDb(session.user.organizationId).user.updateMany({
+    where: { id: session.user.id, tourSeenAt: null },
+    data: { tourSeenAt: new Date() },
+  });
+}
+
 // Puts a photo on the signed-in person's own profile. The page shrinks and
 // crops it to a small square first (see ProfilePhotoForm), so what arrives
 // here is a modest JPEG, PNG or WebP; anything else is refused. The old photo

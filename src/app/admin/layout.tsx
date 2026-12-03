@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { loadSafetyAttention } from "@/lib/safetyOverview";
 import { getAreaView } from "@/lib/areas";
 import { AreaBar } from "@/components/AreaBar";
+import { WelcomeTour } from "@/components/WelcomeTour";
 import { saveView } from "./areaActions";
 import { logoutAction } from "../logout/actions";
 
@@ -40,7 +41,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     // Tasks given to you and not yet done, shown on the Operations heading and its Tasks tab.
     db.task.count({ where: { assignees: { some: { userId: session.user.id } }, status: { not: "DONE" } } }),
     // Their photo, for the Profile link in the bar.
-    db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true } }),
+    db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true, tourSeenAt: true } }),
     // Health and safety checks overdue or coming up, for the flag on its tab.
     loadSafetyAttention(db, view.property),
   ]);
@@ -174,6 +175,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         />
         {children}
       </main>
+      {/* Opens by itself for somebody new. Not while support is viewing as them. */}
+      {me && !me.tourSeenAt && !session.user.impersonatedBy && (
+        <WelcomeTour organizationId={session.user.organizationId} role={session.user.role === "ADMIN" ? "ADMIN" : "OFFICE"} autoOpen />
+      )}
     </div>
   );
 }
