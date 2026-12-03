@@ -39,6 +39,7 @@ import {
 import { defaultArrivalTime, formatTimeOfDay } from "@/lib/arrival";
 import { SafeImage } from "@/components/SafeImage";
 import { getOrgModules } from "@/lib/modules";
+import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { TeamSizeStepper } from "@/components/TeamSizeStepper";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
 
@@ -162,7 +163,7 @@ export default async function CleanerCleanPage({
   // Scoped in the query: a clean assigned to someone else simply doesn't
   // resolve, so there's no branch where another cleaner's job could render.
   const clean = await db.clean.findFirst({
-    where: { id, assignedToId: session.user.id },
+    where: { id, assignedToId: session.user.id, ...SHOWN_TO_CLEANERS },
     include: {
       property: {
         include: {

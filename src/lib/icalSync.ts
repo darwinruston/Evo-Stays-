@@ -5,6 +5,8 @@ import { formatScheduledFor, sameCalendarDay } from "@/lib/schedule";
 import { linenNoticesFor } from "@/lib/linenNotify";
 import { RESET_ARRIVAL } from "@/lib/arrival";
 import { logAudit } from "@/lib/audit";
+import { guestNameFromCalendar } from "@/lib/guestNames";
+import { reconcileStayOns } from "@/lib/stayOn";
 import {
   notify,
   staffUserIds,
@@ -44,6 +46,7 @@ export async function syncCalendarFeed(
   // real and their cleaners still need to know.
   const notices: NotificationInput[] = [];
   const staffIds = await staffUserIds(db);
+  const createdNow = new Set<string>();
 
   try {
     const parsed = await ical.async.fromURL(feed.url);
@@ -57,6 +60,7 @@ export async function syncCalendarFeed(
       seenUids.add(event.uid);
       const checkIn = new Date(event.start);
       const checkOut = new Date(event.end as Date);
+      const guestName = guestNameFromCalendar(event.summary);
 
       const existing = await db.syncedBookingEvent.findUnique({
         where: { feedId_externalUid: { feedId, externalUid: event.uid } },
@@ -70,11 +74,16 @@ export async function syncCalendarFeed(
           createdById: triggeredById,
           scheduledFor: checkOut,
         });
+        createdNow.add(clean.id);
         notices.push(...newCleanNotices(clean, { staffIds }));
         await db.syncedBookingEvent.create({
-          data: { organizationId: db.organizationId, feedId, externalUid: event.uid, checkIn, checkOut, cleanId: clean.id },
+          data: { organizationId: db.organizationId, feedId, externalUid: event.uid, checkIn, checkOut, guestName, cleanId: clean.id },
         });
         continue;
+      }
+
+      if (existing.guestName !== guestName) {
+        await db.syncedBookingEvent.update({ where: { id: existing.id }, data: { guestName } });
       }
 
       const changed =
@@ -166,6 +175,8 @@ export async function syncCalendarFeed(
         }
       }
     }
+
+    notices.push(...(await reconcileStayOns(db, feed.propertyId, triggeredById, createdNow)));
 
     await db.propertyCalendarFeed.update({
       where: { id: feedId },

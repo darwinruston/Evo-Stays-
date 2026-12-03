@@ -15,6 +15,7 @@ import { dayBounds, parseIsoDate, toIsoDate } from "@/lib/schedule";
 import { plannedArrivalFor } from "@/lib/arrival";
 import { parseTeamSize, TEAM_SIZE_MAX } from "@/lib/teamSize";
 import { logAudit } from "@/lib/audit";
+import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import type { ActionResult } from "@/lib/actionResult";
 import type { LaundryLoadFormState } from "@/components/LaundryLoadWizard";
 import {
@@ -39,7 +40,7 @@ function str(formData: FormData, key: string): string | null {
 // make it one in the data too rather than only on screen.
 function ownClean(db: ScopedPrismaClient, cleanId: string, userId: string) {
   return db.clean.findFirst({
-    where: { id: cleanId, assignedToId: userId },
+    where: { id: cleanId, assignedToId: userId, ...SHOWN_TO_CLEANERS },
     include: { log: { include: { photos: true, stockUsage: true } } },
   });
 }
@@ -445,7 +446,7 @@ export async function blockDay(formData: FormData): Promise<ActionResult> {
   // Only work still to be done, from today on, needs anyone's attention.
   if (end > new Date()) {
     const booked = await db.clean.findMany({
-      where: { assignedToId: session.user.id, scheduledFor: { gte: start, lt: end }, status: "PENDING" },
+      where: { assignedToId: session.user.id, scheduledFor: { gte: start, lt: end }, status: "PENDING", ...SHOWN_TO_CLEANERS },
       select: { id: true, scheduledFor: true, property: { select: { nickname: true, name: true, address: true } } },
       orderBy: { scheduledFor: "asc" },
     });

@@ -180,6 +180,8 @@ async function fetchReservations(
     checkIn: new Date(b.arrival),
     checkOut: new Date(b.departure),
     guests: (b.adults ?? 0) + (b.children ?? 0) + (b.infants ?? 0) || null,
+    // OwnerRez keeps names on a separate guest record, which is not read.
+    guestName: null,
     status: b.status,
     outcome: outcomeFor(b),
   }));

@@ -262,6 +262,8 @@ export async function checkAtRiskTurnovers(db: ScopedPrismaClient, now = new Dat
   const cleans = await db.clean.findMany({
     where: {
       status: { in: ["PENDING", "IN_PROGRESS"] },
+      // A guest who may be staying on is not about to arrive.
+      stayOn: { not: "ASK" },
       atRiskNotifiedAt: null,
       scheduledFor: { gte: start, lt: end },
     },

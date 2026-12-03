@@ -39,6 +39,9 @@ export type PmsReservation = {
   checkIn: Date;
   checkOut: Date;
   guests: number | null;
+  // Who the booking is for, where the system says. Only used to spot a guest
+  // staying on (see src/lib/stayOn.ts).
+  guestName: string | null;
   status: string;
   outcome: PmsReservationOutcome;
 };

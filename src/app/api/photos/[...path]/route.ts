@@ -4,6 +4,7 @@ import path from "path";
 import { auth } from "@/auth";
 import { scopedDb } from "@/lib/prisma";
 import { STORAGE_ROOT } from "@/lib/uploads";
+import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 
 const CONTENT_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -53,7 +54,7 @@ export async function GET(
   if (session.user.role === "CLEANER") {
     const db = scopedDb(session.user.organizationId);
     const assigned = await db.clean.findFirst({
-      where: { propertyId, assignedToId: session.user.id },
+      where: { propertyId, assignedToId: session.user.id, ...SHOWN_TO_CLEANERS },
       select: { id: true },
     });
     if (!assigned) return new NextResponse("Not found", { status: 404 });

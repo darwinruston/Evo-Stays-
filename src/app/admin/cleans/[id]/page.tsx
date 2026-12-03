@@ -16,6 +16,7 @@ import { badge, button, card } from "@/lib/ui";
 import { cleanPrep } from "@/lib/cleanPrep";
 import { IssueList, toIssueRow } from "@/components/IssueList";
 import { turnoverFor, formatArrival } from "@/lib/turnover";
+import { StayOnNotice } from "@/components/StayOnQuestions";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -78,6 +79,8 @@ export default async function CleanDetailPage({
       },
       assignedTo: { select: { id: true, name: true } },
       series: { select: { frequency: true, endedAt: true, endsOn: true } },
+      syncedPmsReservation: { select: { guestName: true } },
+      syncedBookingEvent: { select: { guestName: true } },
       log: {
         include: {
           recordedBy: { select: { name: true } },
@@ -118,7 +121,7 @@ export default async function CleanDetailPage({
           })
         ).filter((c) => c.scheduledFor && calendarDayKey(c.scheduledFor) === cleanDay)
       : [];
-  const turnover = isCleanFinished(clean.status) ? null : await turnoverFor(db, clean);
+  const turnover = isCleanFinished(clean.status) || clean.stayOn === "ASK" ? null : await turnoverFor(db, clean);
 
   const activity = await db.auditLog.findMany({
     where: { entityType: "Clean", entityId: clean.id },
@@ -153,6 +156,8 @@ export default async function CleanDetailPage({
         </div>
       </div>
 
+      <StayOnNotice clean={clean} />
+
       <div className={card("divide-y divide-black/5 px-4 py-1")}>
         <div className="flex justify-between gap-6 py-2 text-sm">
           <span className="text-zinc-500">Status</span>
@@ -174,7 +179,7 @@ export default async function CleanDetailPage({
             </span>
           </div>
         )}
-        {clean.status === "PENDING" && clean.assignedTo && clean.scheduledFor && (
+        {clean.status === "PENDING" && clean.stayOn !== "ASK" && clean.assignedTo && clean.scheduledFor && (
           <div className="flex justify-between gap-6 py-2 text-sm">
             <span className="text-zinc-500">Cleaner arrival</span>
             {clean.plannedArrivalAt ? (

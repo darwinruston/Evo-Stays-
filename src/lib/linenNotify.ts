@@ -21,6 +21,9 @@ export type LinenCleanSnapshot = {
   status: string;
   scheduledFor: Date | null;
   plannedArrivalAt: Date | null;
+  // A clean held back or removed because a guest is staying on is not on the
+  // linen company's schedule, so changes to it are not news.
+  stayOn?: string;
 };
 
 export type LinenChange =
@@ -48,6 +51,7 @@ export function describeLinenChange(
   now: Date = new Date(),
 ): LinenChange | null {
   if (before.status !== "PENDING" || !before.scheduledFor) return null;
+  if (before.stayOn === "ASK" || before.stayOn === "REMOVED") return null;
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (before.scheduledFor < startOfToday) return null;
 
@@ -103,6 +107,50 @@ export function linenNoticeFor(userId: string, propertyName: string, change: Lin
   };
 }
 
+// The logins of the linen company that supplies a property, and its name.
+// Nobody when the company doesn't use laundry or the property has none.
+async function linenLogins(db: ScopedPrismaClient, propertyId: string) {
+  const nobody = { logins: [] as { id: string }[], name: "" };
+  if (!(await getOrgModules(db.organizationId)).laundry) return nobody;
+  const property = await db.property.findUnique({
+    where: { id: propertyId },
+    select: { laundryFacilityId: true, nickname: true, name: true, address: true },
+  });
+  if (!property?.laundryFacilityId) return nobody;
+  const logins = await db.user.findMany({
+    where: { role: "LINEN", laundryFacilityId: property.laundryFacilityId },
+    select: { id: true },
+  });
+  return { logins, name: propertyDisplayName(property) };
+}
+
+// For a clean held back while the office checks whether a guest is staying on,
+// and for one that is wanted after all.
+export async function linenStayOnNotices(
+  db: ScopedPrismaClient,
+  clean: LinenCleanSnapshot,
+  what: "held" | "back",
+): Promise<NotificationInput[]> {
+  try {
+    const day = clean.scheduledFor;
+    if (!day || day < new Date(new Date().setHours(0, 0, 0, 0))) return [];
+    const { logins, name } = await linenLogins(db, clean.propertyId);
+    return logins.map((u) => ({
+      userId: u.id,
+      kind: "LINEN_SCHEDULE_CHANGED" as const,
+      title: what === "held" ? `Clean on hold: ${name}` : `Clean back on: ${name}`,
+      body:
+        what === "held"
+          ? `${dayLabel(day)} is being checked, so hold the linen unless it comes back.`
+          : `${dayLabel(day)} is going ahead, so linen is needed there.`,
+      href: `/linen?from=${toIsoDate(day)}`,
+    }));
+  } catch (err) {
+    console.error("[linen notify] couldn't work out who to tell:", err);
+    return [];
+  }
+}
+
 // The notices to send for one clean's change: one per login of the linen
 // company that supplies its property. Nothing when the company doesn't use
 // laundry, the property has no linen company, or no login exists. Never
@@ -115,19 +163,7 @@ export async function linenNoticesFor(
   try {
     const change = describeLinenChange(before, after);
     if (!change) return [];
-    if (!(await getOrgModules(db.organizationId)).laundry) return [];
-
-    const property = await db.property.findUnique({
-      where: { id: before.propertyId },
-      select: { laundryFacilityId: true, nickname: true, name: true, address: true },
-    });
-    if (!property?.laundryFacilityId) return [];
-
-    const logins = await db.user.findMany({
-      where: { role: "LINEN", laundryFacilityId: property.laundryFacilityId },
-      select: { id: true },
-    });
-    const name = propertyDisplayName(property);
+    const { logins, name } = await linenLogins(db, before.propertyId);
     return logins.map((u) => linenNoticeFor(u.id, name, change));
   } catch (err) {
     console.error("[linen notify] couldn't work out who to tell:", err);

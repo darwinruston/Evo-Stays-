@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy notice"
-      updated="23 October 2026"
+      updated="3 December 2026"
       intro="This explains what personal information Evo Stays collects, why, who it is shared with and what your rights are. We have tried to keep it plain."
     >
       <h2>Who we are</h2>
@@ -62,6 +62,11 @@ export default function PrivacyPage() {
           What the company puts in: clients and properties (including addresses, access notes and key safe codes), cleans and
           schedules, check-in and check-out times, photos taken during cleans, stock levels, laundry, issues and notes, and
           the hours and invoices worked out from them.
+        </li>
+        <li>
+          Guests&apos; names, where a company&apos;s booking system or calendar sends them. They are used to spot a guest
+          staying on under a second booking, and removed from the booking record about 30 days after the stay ends. A
+          name noted in the activity log or a notification stays with it.
         </li>
         <li>An activity log of who changed what and when, and the notifications a person has been sent.</li>
         <li>

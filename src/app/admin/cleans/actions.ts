@@ -16,6 +16,7 @@ import { linenNoticesFor } from "@/lib/linenNotify";
 import { notify, newCleanNotices, cleanEditNotices, cleanCancelledNotice } from "@/lib/notify";
 import { turnoverFor, isAtRisk, atRiskNotices } from "@/lib/turnover";
 import { parseTeamSize, TEAM_SIZE_MAX } from "@/lib/teamSize";
+import { keepStayOnClean, removeStayOnClean, restoreStayOnClean } from "@/lib/stayOn";
 
 function str(formData: FormData, key: string): string | null {
   const raw = formData.get(key);
@@ -138,6 +139,15 @@ export async function updateClean(id: string, formData: FormData) {
     (status === "PENDING" && (before.status === "PENDING" || before.status === "CANCELLED"));
 
   const assignedToId = str(formData, "assignedToId");
+  // Cancelling a clean that is being asked about answers the question, and so
+  // does moving it. Reopening a removed one keeps it.
+  const stayOn =
+    before.stayOn === "ASK" && allowedStatusChange && status === "CANCELLED"
+      ? ("REMOVED" as const)
+      : (before.stayOn === "ASK" && newDay) ||
+          (before.stayOn === "REMOVED" && allowedStatusChange && status === "PENDING")
+        ? ("KEPT" as const)
+        : undefined;
   const after = await db.clean.update({
     where: { id },
     data: {
@@ -146,6 +156,7 @@ export async function updateClean(id: string, formData: FormData) {
       guestCount: int(formData, "guestCount"),
       instructions: str(formData, "instructions"),
       ...(allowedStatusChange ? { status } : {}),
+      ...(stayOn ? { stayOn } : {}),
       ...(newDay ? { atRiskNotifiedAt: null } : {}),
       ...(scheduledFor?.getTime() !== before.scheduledFor?.getTime() || assignedToId !== before.assignedToId
         ? RESET_ARRIVAL
@@ -242,7 +253,13 @@ export async function rescheduleClean(id: string, formData: FormData): Promise<A
   // old one is cleared (see checkAtRiskTurnovers).
   const after = await db.clean.update({
     where: { id },
-    data: { scheduledFor, atRiskNotifiedAt: null, ...RESET_ARRIVAL },
+    data: {
+      scheduledFor,
+      atRiskNotifiedAt: null,
+      ...RESET_ARRIVAL,
+      // Moving a clean the office was being asked about keeps it.
+      ...(before.stayOn === "ASK" ? { stayOn: "KEPT" as const } : {}),
+    },
     include: {
       assignedTo: { select: { name: true } },
       property: { select: { nickname: true, name: true, address: true } },
@@ -263,6 +280,20 @@ export async function rescheduleClean(id: string, formData: FormData): Promise<A
   revalidatePath("/admin/cleans");
   revalidatePath(`/admin/cleans/${id}`);
   revalidatePath("/cleaner");
+}
+
+// The office's answer where a guest looks to be staying on (see
+// src/lib/stayOn.ts).
+export async function answerStayOn(id: string, answer: "keep" | "remove" | "restore"): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+  const act = answer === "keep" ? keepStayOnClean : answer === "remove" ? removeStayOnClean : restoreStayOnClean;
+  const done = await act(db, id, session.user.id);
+  revalidatePath("/admin");
+  revalidatePath("/admin/cleans");
+  revalidatePath("/admin/cleans/calendar");
+  revalidatePath(`/admin/cleans/${id}`);
+  revalidatePath("/cleaner");
+  if (!done) return { error: "This one has already been dealt with. Refresh the page to see." };
 }
 
 export async function deleteClean(id: string) {

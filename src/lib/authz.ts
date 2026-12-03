@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma, scopedDb, type ScopedPrismaClient } from "@/lib/prisma";
 import { regionFor, setRequestRegion } from "@/lib/region";
+import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 
 const STAFF_ROLES = ["ADMIN", "OFFICE"];
 const CLEANER_ROLES = ["ADMIN", "CLEANER"];
@@ -146,7 +147,7 @@ export async function requireLinen() {
 // needs. Expressed as a Prisma `where` fragment so list queries filter in the
 // database rather than fetching everything and filtering after.
 export function cleanerPropertyWhere(userId: string) {
-  return { cleans: { some: { assignedToId: userId } } };
+  return { cleans: { some: { assignedToId: userId, ...SHOWN_TO_CLEANERS } } };
 }
 
 export async function cleanerCanSeeProperty(
@@ -155,7 +156,7 @@ export async function cleanerCanSeeProperty(
   propertyId: string,
 ): Promise<boolean> {
   const clean = await db.clean.findFirst({
-    where: { propertyId, assignedToId: userId },
+    where: { propertyId, assignedToId: userId, ...SHOWN_TO_CLEANERS },
     select: { id: true },
   });
   return clean !== null;

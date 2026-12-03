@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";
 import { CleanList, type CleanRow } from "@/components/CleanList";
 import { CleanFilters } from "@/components/CleanFilters";
+import { StayOnQuestions } from "@/components/StayOnQuestions";
 import { button } from "@/lib/ui";
 import { CLEAN_STATUS_LABELS, isCleanFinished, sameDayCounts, sameDayLabel } from "@/lib/cleans";
 import { cleanPrep } from "@/lib/cleanPrep";
@@ -91,6 +92,7 @@ export default async function CleansPage({
     clash: clashes.has(c.id) ? sameDayLabel(c.assignedTo?.name, clashes.get(c.id)!) : null,
     turnover: turnovers.get(c.id) ?? null,
     arrival: arrivalLabel(c),
+    stayOnQuestion: c.stayOn === "ASK",
   }));
 
   return (
@@ -101,6 +103,8 @@ export default async function CleansPage({
           Schedule a clean
         </Link>
       </div>
+
+      {!hasFilters && <StayOnQuestions db={db} property={inArea} />}
 
       <CleanFilters
         properties={properties.map((p) => ({

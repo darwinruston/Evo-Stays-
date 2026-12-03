@@ -6,6 +6,7 @@ import { formatScheduledFor } from "@/lib/schedule";
 import { absoluteUrl, emailConfigured, sendEmail } from "@/lib/email";
 import { pushConfigured, sendPushToUsers } from "@/lib/push";
 import { SYSTEM_USER_ID_PREFIX } from "@/lib/systemUser";
+import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 
 export type NotificationInput = {
   userId: string;
@@ -31,6 +32,8 @@ export async function notify(db: ScopedPrismaClient, items: NotificationInput[])
   if (items.length === 0) return;
   let created: RecordedNotification[];
   try {
+    items = await withoutHiddenCleans(db, items);
+    if (items.length === 0) return;
     // ...AndReturn so each email line can link through its own row's
     // /notifications/{id} -- following it from an inbox then marks it read
     // in the app too, exactly like clicking it in the list.
@@ -72,6 +75,20 @@ export async function notify(db: ScopedPrismaClient, items: NotificationInput[])
       console.error("[notify] couldn't send push notifications:", err);
     });
   }
+}
+
+// A cleaner is never sent to a clean that is being held back from them (see
+// src/lib/stayOn.ts), whichever change would otherwise have told them.
+async function withoutHiddenCleans(db: ScopedPrismaClient, items: NotificationInput[]): Promise<NotificationInput[]> {
+  const cleanOf = (n: NotificationInput) => /^\/cleaner\/cleans\/([^/?]+)/.exec(n.href ?? "")?.[1];
+  const ids = items.flatMap((n) => cleanOf(n) ?? []);
+  if (ids.length === 0) return items;
+  const shown = await db.clean.findMany({ where: { id: { in: ids }, ...SHOWN_TO_CLEANERS }, select: { id: true } });
+  const visible = new Set(shown.map((c) => c.id));
+  return items.filter((n) => {
+    const id = cleanOf(n);
+    return !id || visible.has(id);
+  });
 }
 
 type RecordedNotification = { id: string; userId: string; title: string; body: string | null };

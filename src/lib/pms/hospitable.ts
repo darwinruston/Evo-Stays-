@@ -1,4 +1,5 @@
 import { PmsAuthError } from "@/lib/pms/errors";
+import { guestNameFrom } from "@/lib/guestNames";
 import type { PmsAdapter, PmsCredentials, PmsListing, PmsReservation, PmsReservationOutcome } from "@/lib/pms/types";
 
 // Built to Hospitable's published Public API v2 reference
@@ -108,6 +109,7 @@ type HospitableReservation = {
   check_out: string;
   reservation_status: { current: { category: string; sub_category: string | null } };
   guests: { total: number | null } | null;
+  guest?: { first_name?: string | null; last_name?: string | null } | null;
   stay_type: "guest_stay" | "owner_stay" | null;
   owner_stay: { schedule_cleaning: boolean } | null;
 };
@@ -146,6 +148,7 @@ async function fetchReservations(
     const params = new URLSearchParams({
       "properties[]": listingId,
       date_query: "checkout",
+      include: "guest",
       start_date: startDate.toISOString().slice(0, 10),
       page: String(page),
       per_page: String(PAGE_SIZE),
@@ -169,6 +172,7 @@ async function fetchReservations(
     checkIn: new Date(r.check_in),
     checkOut: new Date(r.check_out),
     guests: r.guests?.total ?? null,
+    guestName: guestNameFrom(r.guest?.first_name, r.guest?.last_name),
     status: r.reservation_status.current.category,
     outcome: outcomeFor(r),
   }));

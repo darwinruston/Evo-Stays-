@@ -1,4 +1,5 @@
 import { PmsAuthError } from "@/lib/pms/errors";
+import { guestNameFrom } from "@/lib/guestNames";
 import { requestClientCredentialsToken } from "@/lib/pms/oauth";
 import type { PmsAdapter, PmsCredentials, PmsListing, PmsReservation, PmsReservationOutcome } from "@/lib/pms/types";
 
@@ -111,6 +112,7 @@ type HostawayReservation = {
   departureDate: string;
   numberOfGuests: number | null;
   status: string;
+  guestName?: string | null;
 };
 
 // "new"/"modified"/"ownerStay" all genuinely block the calendar (an owner
@@ -155,6 +157,7 @@ async function fetchReservations(
     checkIn: new Date(r.arrivalDate),
     checkOut: new Date(r.departureDate),
     guests: r.numberOfGuests,
+    guestName: guestNameFrom(r.guestName),
     status: r.status,
     outcome: outcomeFor(r.status),
   }));

@@ -1,4 +1,5 @@
 import { PmsAuthError } from "@/lib/pms/errors";
+import { guestNameFrom } from "@/lib/guestNames";
 import type { PmsAdapter, PmsCredentials, PmsListing, PmsReservation, PmsReservationOutcome } from "@/lib/pms/types";
 
 // Built to Beds24's published OpenAPI v2 spec
@@ -127,6 +128,8 @@ type Beds24Booking = {
   numAdult: number | null;
   numChild: number | null;
   status: "confirmed" | "request" | "new" | "cancelled" | "black" | "inquiry";
+  firstName?: string | null;
+  lastName?: string | null;
 };
 
 // Beds24's own documented status enum maps cleanly: "confirmed" is the one
@@ -182,6 +185,7 @@ async function fetchReservations(
     checkIn: new Date(b.arrival),
     checkOut: new Date(b.departure),
     guests: (b.numAdult ?? 0) + (b.numChild ?? 0) || null,
+    guestName: guestNameFrom(b.firstName, b.lastName),
     status: b.status,
     outcome: outcomeFor(b.status),
   }));

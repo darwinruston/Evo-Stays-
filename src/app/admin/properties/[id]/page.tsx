@@ -166,6 +166,14 @@ export default async function PropertyDetailPage({
   });
 
   const hasPmsListing = property.pmsListingId !== null;
+  // A guest staying on can only be spotted by name, so say when none arrive.
+  const upcomingStays = hasPmsListing
+    ? await db.syncedPmsReservation.findMany({
+        where: { propertyId: property.id, cancelled: false, confirmed: true, checkOut: { gte: new Date() } },
+        select: { guestName: true },
+      })
+    : [];
+  const noGuestNames = upcomingStays.length > 0 && upcomingStays.every((s) => s.guestName === null);
   const pmsAdapter = property.client.pmsProvider ? getPmsAdapter(property.client.pmsProvider) : null;
 
   // Shared by whichever sync source is actually active -- syncPmsListing
@@ -1066,6 +1074,14 @@ export default async function PropertyDetailPage({
                       ? `Synced ${formatScheduledFor(property.pmsLastSyncedAt)}`
                       : "Never synced"}
                 </p>
+                {noGuestNames && (
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-amber-800">
+                    No guest names are coming through
+                    <InfoTooltip
+                      text={`A guest staying on under a second booking is spotted by their name. Check the ${pmsAdapter.displayName} connection is allowed to read guest details.`}
+                    />
+                  </p>
+                )}
                 {property.pmsLastSyncError && (
                   <Link
                     href={`/admin/clients/${property.client.id}/edit`}

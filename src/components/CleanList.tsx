@@ -37,13 +37,17 @@ export type CleanRow = {
   // "Arriving 10:30" or "Arrival not confirmed" for a clean still to be done
   // (see arrivalLabel in src/lib/arrival.ts).
   arrival?: string | null;
+  // Waiting for the office to say whether a guest is staying on (see
+  // src/lib/stayOn.ts).
+  stayOnQuestion?: boolean;
 };
 
 function CleanRows({ rows }: { rows: CleanRow[] }) {
   return (
     <ul className="flex flex-col gap-2">
       {rows.map((c) => {
-        const label = c.turnover && c.scheduledFor ? turnoverLabel(c.turnover, c.scheduledFor) : null;
+        const label =
+          c.turnover && c.scheduledFor && !c.stayOnQuestion ? turnoverLabel(c.turnover, c.scheduledFor) : null;
         return (
           <li key={c.id}>
             <Link
@@ -60,6 +64,9 @@ function CleanRows({ rows }: { rows: CleanRow[] }) {
                 </p>
                 {c.subtitle && <p className="truncate text-xs text-zinc-400">{c.subtitle}</p>}
                 {c.prep && <CleanPrepSummary prep={c.prep} className="mt-0.5 text-xs" />}
+                {c.stayOnQuestion && (
+                  <span className={`mt-1.5 mr-1.5 ${badge("warning")}`}>Same guest staying on? To decide</span>
+                )}
                 {c.clash && <span className={`mt-1.5 mr-1.5 ${badge("warning")}`}>{c.clash}</span>}
                 {label &&
                   (label.urgent ? (

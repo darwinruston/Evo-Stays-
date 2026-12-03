@@ -1,4 +1,5 @@
 import { PmsAuthError } from "@/lib/pms/errors";
+import { guestNameFrom } from "@/lib/guestNames";
 import type { PmsAdapter, PmsCredentials, PmsListing, PmsReservation, PmsReservationOutcome } from "@/lib/pms/types";
 
 // Built to Hostfully's published Property Management Platform API v3.3
@@ -123,7 +124,7 @@ type HostfullyLead = {
   checkInLocalDateTime: string | null;
   checkOutLocalDateTime: string | null;
   status: string;
-  guestInformation: { numberOfGuests: number | null } | null;
+  guestInformation: { numberOfGuests: number | null; firstName?: string | null; lastName?: string | null } | null;
 };
 
 // Hostfully's own documented status workflow: leads only block the
@@ -183,6 +184,7 @@ async function fetchReservations(
     checkIn: new Date(lead.checkInLocalDateTime ?? lead.checkInLocalDate ?? ""),
     checkOut: new Date(lead.checkOutLocalDateTime ?? lead.checkOutLocalDate ?? ""),
     guests: lead.guestInformation?.numberOfGuests ?? null,
+    guestName: guestNameFrom(lead.guestInformation?.firstName, lead.guestInformation?.lastName),
     status: lead.status,
     outcome: outcomeFor(lead.status),
   }));

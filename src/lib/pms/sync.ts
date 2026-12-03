@@ -8,6 +8,7 @@ import { formatScheduledFor, sameCalendarDay } from "@/lib/schedule";
 import { linenNoticesFor } from "@/lib/linenNotify";
 import { RESET_ARRIVAL } from "@/lib/arrival";
 import { logAudit } from "@/lib/audit";
+import { reconcileStayOns } from "@/lib/stayOn";
 import {
   notify,
   staffUserIds,
@@ -22,6 +23,10 @@ import {
 // realistic syncHorizonDays would care about, so there's no point paying for
 // an ever-growing full-history fetch the way an iCal feed never requires.
 const LOOKBACK_DAYS = 7;
+
+// Fetched this far past a property's limit, so that a guest's next booking is
+// seen even when it ends beyond it.
+const LOOK_PAST_HORIZON_DAYS = 90;
 
 const AMENITIES_EVERY_MS = 24 * 60 * 60 * 1000;
 
@@ -116,13 +121,28 @@ export async function syncPmsListing(
   // matching comment in syncCalendarFeed (src/lib/icalSync.ts).
   const notices: NotificationInput[] = [];
   const staffIds = await staffUserIds(db);
+  const createdNow = new Set<string>();
+  const newClean = async (checkOut: Date, guests: number | null) => {
+    const clean = await createCleanRecord(db, {
+      propertyId,
+      createdById: triggeredById,
+      scheduledFor: checkOut,
+      guestCount: guests,
+    });
+    createdNow.add(clean.id);
+    notices.push(...newCleanNotices(clean, { staffIds }));
+    return clean;
+  };
 
   try {
     const credentials = decryptPmsCredentials(property.client.pmsCredentials);
-    const reservations = await adapter.fetchReservations(credentials, property.pmsListingId, lookback, cutoff);
+    const fetchUntil = cutoff && new Date(cutoff.getTime() + LOOK_PAST_HORIZON_DAYS * 24 * 60 * 60 * 1000);
+    const reservations = await adapter.fetchReservations(credentials, property.pmsListingId, lookback, fetchUntil);
 
     for (const reservation of reservations) {
-      const { checkIn, checkOut, outcome } = reservation;
+      const { checkIn, checkOut, outcome, guestName } = reservation;
+      const confirmed = outcome === "active";
+      const withinHorizon = cutoff === null || checkOut <= cutoff;
 
       const existing = await db.syncedPmsReservation.findUnique({
         where: {
@@ -135,14 +155,8 @@ export async function syncPmsListing(
       // tracked -- see each adapter's outcome classification -- so a later
       // flip to active is seen as a change below, not mistaken for brand new.
       if (!existing) {
-        if (outcome === "active" && (cutoff === null || checkOut <= cutoff)) {
-          const clean = await createCleanRecord(db, {
-            propertyId,
-            createdById: triggeredById,
-            scheduledFor: checkOut,
-            guestCount: reservation.guests,
-          });
-          notices.push(...newCleanNotices(clean, { staffIds }));
+        if (confirmed && withinHorizon) {
+          const clean = await newClean(checkOut, reservation.guests);
           await db.syncedPmsReservation.create({
             data: {
               organizationId: db.organizationId,
@@ -152,6 +166,8 @@ export async function syncPmsListing(
               checkIn,
               checkOut,
               guests: reservation.guests,
+              guestName,
+              confirmed,
               cleanId: clean.id,
             },
           });
@@ -165,6 +181,9 @@ export async function syncPmsListing(
               checkIn,
               checkOut,
               guests: reservation.guests,
+              guestName,
+              confirmed,
+              awaitingHorizon: confirmed && !withinHorizon,
               cancelled: outcome === "cancelled",
             },
           });
@@ -172,22 +191,31 @@ export async function syncPmsListing(
         continue;
       }
 
+      // Kept apart from the test below: neither of these changes the clean.
+      if (existing.guestName !== guestName || existing.confirmed !== confirmed) {
+        await db.syncedPmsReservation.update({ where: { id: existing.id }, data: { guestName, confirmed } });
+      }
+
       const changed =
         existing.status !== reservation.status ||
         existing.checkIn.getTime() !== checkIn.getTime() ||
         existing.checkOut.getTime() !== checkOut.getTime();
-      if (!changed) continue;
+      if (!changed) {
+        // A booking that was too far ahead for a clean has now come into range.
+        if (existing.awaitingHorizon && confirmed && !existing.clean && withinHorizon) {
+          const clean = await newClean(checkOut, reservation.guests);
+          await db.syncedPmsReservation.update({
+            where: { id: existing.id },
+            data: { cleanId: clean.id, awaitingHorizon: false },
+          });
+        }
+        continue;
+      }
 
       // First confirmation (pending -> active) with no Clean yet behaves
       // like a brand-new booking.
-      if (outcome === "active" && !existing.clean && (cutoff === null || checkOut <= cutoff)) {
-        const clean = await createCleanRecord(db, {
-          propertyId,
-          createdById: triggeredById,
-          scheduledFor: checkOut,
-          guestCount: reservation.guests,
-        });
-        notices.push(...newCleanNotices(clean, { staffIds }));
+      if (confirmed && !existing.clean && withinHorizon) {
+        const clean = await newClean(checkOut, reservation.guests);
         await db.syncedPmsReservation.update({
           where: { id: existing.id },
           data: {
@@ -196,6 +224,7 @@ export async function syncPmsListing(
             checkOut,
             guests: reservation.guests,
             cleanId: clean.id,
+            awaitingHorizon: false,
           },
         });
         continue;
@@ -209,6 +238,7 @@ export async function syncPmsListing(
           checkOut,
           guests: reservation.guests,
           cancelled: outcome === "cancelled",
+          awaitingHorizon: confirmed && !existing.clean && !withinHorizon,
         },
       });
       // Only a still-PENDING clean is ours to move or cancel -- one already
@@ -273,6 +303,8 @@ export async function syncPmsListing(
         }
       }
     }
+
+    notices.push(...(await reconcileStayOns(db, propertyId, triggeredById, createdNow)));
 
     await db.property.update({
       where: { id: propertyId },

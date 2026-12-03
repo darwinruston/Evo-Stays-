@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomUUID } from "crypto";
+import { guestNameFrom } from "@/lib/guestNames";
 import { PmsAuthError } from "@/lib/pms/errors";
 import type { PmsAdapter, PmsCredentials, PmsListing, PmsReservation, PmsReservationOutcome } from "@/lib/pms/types";
 
@@ -136,6 +137,7 @@ type SmoobuBooking = {
   adults: number | null;
   children: number | null;
   "is-blocked-booking": boolean;
+  "guest-name"?: string | null;
 };
 
 type SmoobuBookingsResponse = { page_count: number; bookings: SmoobuBooking[] };
@@ -184,6 +186,7 @@ async function fetchReservations(
     checkIn: new Date(b.arrival),
     checkOut: new Date(b.departure),
     guests: (b.adults ?? 0) + (b.children ?? 0) || null,
+    guestName: guestNameFrom(b["guest-name"]),
     status: b.type,
     outcome: outcomeFor(b),
   }));

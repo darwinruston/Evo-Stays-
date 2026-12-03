@@ -9,6 +9,7 @@ import { button, card } from "@/lib/ui";
 import { blockDay, unblockDay } from "../actions";
 import { currentRegion } from "@/lib/region";
 import { MONTH_LABELS, WEEKDAY_LABELS, monthParam, parseMonth } from "@/lib/calendarMonth";
+import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 
 export const metadata = { title: "Calendar" };
 
@@ -37,6 +38,7 @@ export default async function CleanerCalendarPage({
     db.clean.findMany({
       where: {
         assignedToId: session.user.id,
+        ...SHOWN_TO_CLEANERS,
         scheduledFor: { gte: gridStart, lt: gridEnd },
       },
       include: { property: { select: { nickname: true, name: true, address: true } } },

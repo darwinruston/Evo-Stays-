@@ -5,6 +5,7 @@ import { CleanList, type CleanRow } from "@/components/CleanList";
 import { isCleanFinished } from "@/lib/cleans";
 import { cleanPrep } from "@/lib/cleanPrep";
 import { turnoversFor } from "@/lib/turnover";
+import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 
 export const metadata = { title: "My cleans" };
 
@@ -26,6 +27,7 @@ export default async function CleanerHomePage() {
     where: {
       // Only ever this cleaner's own work -- never anyone else's.
       assignedToId: session.user.id,
+      ...SHOWN_TO_CLEANERS,
       ...(horizonCutoff
         ? { OR: [{ scheduledFor: null }, { scheduledFor: { lte: horizonCutoff } }] }
         : {}),
@@ -57,7 +59,7 @@ export default async function CleanerHomePage() {
   // ending and looking complete when it isn't.
   const hiddenCount = horizonCutoff
     ? await db.clean.count({
-        where: { assignedToId: session.user.id, scheduledFor: { gt: horizonCutoff } },
+        where: { assignedToId: session.user.id, scheduledFor: { gt: horizonCutoff }, ...SHOWN_TO_CLEANERS },
       })
     : 0;
 

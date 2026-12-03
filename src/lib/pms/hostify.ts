@@ -1,4 +1,5 @@
 import { PropertyType } from "@prisma/client";
+import { guestNameFrom } from "@/lib/guestNames";
 import { PmsAuthError } from "@/lib/pms/errors";
 import type { PmsAdapter, PmsCredentials, PmsListing, PmsReservation, PmsReservationOutcome } from "@/lib/pms/types";
 
@@ -21,6 +22,8 @@ type HostifyReservation = {
   checkOut: string;
   guests: number | null;
   status: string;
+  // Confirmed on a live response. Missing where the key leaves guests out.
+  guest_name?: string | null;
 };
 
 // The real API returns reservations/total flat at the top level -- despite
@@ -115,6 +118,7 @@ async function fetchReservations(
     checkIn: new Date(r.checkIn),
     checkOut: new Date(r.checkOut),
     guests: r.guests,
+    guestName: guestNameFrom(r.guest_name),
     status: r.status,
     outcome: outcomeFor(r.status),
   }));
@@ -270,7 +274,8 @@ export const hostifyAdapter: PmsAdapter = {
     {
       key: "apiKey",
       label: "Hostify API key",
-      helpText: 'From Hostify → Settings → API Keys. Only needs the "reservations:read_no_guest" scope.',
+      helpText:
+        'From Hostify → Settings → API Keys. Needs "listings:read" and "reservations:read". With "reservations:read_no_guest" cleans still sync, but a guest staying on may not be spotted.',
     },
   ],
   listListings,

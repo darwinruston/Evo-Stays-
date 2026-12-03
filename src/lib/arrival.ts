@@ -48,8 +48,9 @@ export function arrivalLabel(clean: {
   assignedToId: string | null;
   scheduledFor: Date | null;
   plannedArrivalAt: Date | null;
+  stayOn?: string;
 }, now = new Date()): string | null {
-  if (clean.status !== "PENDING" || !clean.assignedToId || !clean.scheduledFor) return null;
+  if (clean.status !== "PENDING" || !clean.assignedToId || !clean.scheduledFor || clean.stayOn === "ASK") return null;
   // A date that's already gone has nothing left to confirm.
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (clean.scheduledFor < startOfToday) return null;
@@ -93,6 +94,8 @@ export async function checkUnconfirmedArrivals(db: ScopedPrismaClient, now = new
   const cleans = await db.clean.findMany({
     where: {
       status: "PENDING",
+      // Not one the cleaner cannot see yet (see src/lib/stayOn.ts).
+      stayOn: { not: "ASK" },
       assignedToId: { not: null },
       plannedArrivalAt: null,
       arrivalReminderNotifiedAt: null,

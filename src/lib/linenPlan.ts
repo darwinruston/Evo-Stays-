@@ -3,6 +3,7 @@ import { propertyDisplayName } from "@/lib/address";
 import { geocodeAddress } from "@/lib/geocode";
 import { planRoute, type LatLng, type RoutePlan, type StopInput } from "@/lib/linenRoute";
 import { dayBounds, isDateOnly } from "@/lib/schedule";
+import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { estimateCleanMinutes, visitMinutes } from "@/lib/cleanDuration";
 
 // What the linen company has said about one stop (see LinenVisit): the
@@ -50,6 +51,7 @@ export async function loadLinenDay(
   const cleans = await db.clean.findMany({
     where: {
       status: "PENDING",
+      ...SHOWN_TO_CLEANERS,
       scheduledFor: { gte: start, lt: end },
       property: { laundryFacilityId: facilityId },
     },

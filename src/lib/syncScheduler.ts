@@ -6,6 +6,7 @@ import { checkSafetyReminders } from "@/lib/safetyReminders";
 import { checkTaskReminders } from "@/lib/taskReminders";
 import { runForOrganization } from "@/lib/regionServer";
 import { topUpCleanSeries } from "@/lib/cleanSeries";
+import { checkStayOnQuestions } from "@/lib/stayOn";
 
 const DEFAULT_INTERVAL_MINUTES = 30;
 // Far shorter than the sync interval: this one is a cheap local query, and
@@ -52,6 +53,9 @@ export function startSyncScheduler(): void {
             });
             await checkUnconfirmedArrivals(scopedDb(org.id)).catch((err) => {
               console.error(`[arrival check] run failed for organisation ${org.id}:`, err);
+            });
+            await checkStayOnQuestions(scopedDb(org.id)).catch((err) => {
+              console.error(`[stay-on check] run failed for organisation ${org.id}:`, err);
             });
             await checkSafetyReminders(scopedDb(org.id)).catch((err) => {
               console.error(`[safety check] run failed for organisation ${org.id}:`, err);

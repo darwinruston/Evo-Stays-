@@ -51,6 +51,7 @@ export default async function AdminCalendarPage({
       select: {
         id: true,
         status: true,
+        stayOn: true,
         scheduledFor: true,
         assignedToId: true,
         assignedTo: { select: { name: true } },
@@ -83,6 +84,7 @@ export default async function AdminCalendarPage({
   const clashes = (c: Row, iso: string) =>
     c.status === "PENDING" && !!c.assignedToId && (offByDay.get(iso) ?? []).some((o) => o.id === c.assignedToId);
   const needsCleaner = (c: Row) => c.status === "PENDING" && !c.assignedToId;
+  const toDecide = (c: Row) => c.status === "PENDING" && c.stayOn === "ASK";
 
   const clashDays = grid.filter(
     (d) => d.inCurrentMonth && d.iso >= todayIso && (byDay.get(d.iso) ?? []).some((c) => clashes(c, d.iso)),
@@ -223,7 +225,7 @@ export default async function AdminCalendarPage({
                       className={`truncate rounded px-1 text-[11px] leading-4 ${
                         clashes(c, iso)
                           ? "bg-rose-100 text-rose-800"
-                          : needsCleaner(c)
+                          : needsCleaner(c) || toDecide(c)
                             ? "bg-amber-100 text-amber-900"
                             : c.status === "COMPLETED"
                               ? "bg-emerald-50 text-emerald-800"
@@ -248,7 +250,7 @@ export default async function AdminCalendarPage({
         </div>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
           <Key colour="bg-teal-100" label="Booked" />
-          <Key colour="bg-amber-200" label="Needs a cleaner" />
+          <Key colour="bg-amber-200" label="Needs a cleaner or a decision" />
           <Key colour="bg-emerald-200" label="Done" />
           <Key colour="bg-zinc-300" label="Unavailable" />
           <Key colour="bg-rose-300" label="Booked but unavailable" />
@@ -284,6 +286,11 @@ export default async function AdminCalendarPage({
                     <span className="block text-sm text-zinc-600">
                       {timeOf(c.scheduledFor!) || "Any time"} · {c.assignedTo?.name ?? "Unassigned"}
                     </span>
+                    {toDecide(c) && (
+                      <span className="block text-sm text-amber-800">
+                        Same guest staying on? Open it to keep or remove it.
+                      </span>
+                    )}
                     {clashes(c, selectedIso) && (
                       <span className="block text-sm text-rose-700">
                         {c.assignedTo?.name} is unavailable this day. Open it to give it to someone else.

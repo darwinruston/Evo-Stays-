@@ -1,4 +1,5 @@
 import { PmsAuthError } from "@/lib/pms/errors";
+import { guestNameFrom } from "@/lib/guestNames";
 import type { PmsAdapter, PmsCredentials, PmsListing, PmsReservation, PmsReservationOutcome } from "@/lib/pms/types";
 
 // Built to Lodgify's published API reference (docs.lodgify.com) with no
@@ -90,6 +91,7 @@ type LodgifyBooking = {
   status: string;
   canceled_at: string | null;
   guest_breakdown: LodgifyGuestBreakdown | null;
+  guest?: { name?: string | null } | null;
 };
 
 type LodgifyBookingsResponse = { count: number | null; items: LodgifyBooking[] | null };
@@ -156,6 +158,7 @@ async function fetchReservations(
       // here -- kept as a best-effort total since it's still populated on
       // real responses, not removed outright.
       guests: b.guest_breakdown?.people ?? null,
+      guestName: guestNameFrom(b.guest?.name),
       status: b.status,
       outcome: outcomeFor(b.status, b.canceled_at),
     }));

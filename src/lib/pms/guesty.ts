@@ -1,4 +1,5 @@
 import { PmsAuthError } from "@/lib/pms/errors";
+import { guestNameFrom } from "@/lib/guestNames";
 import { requestClientCredentialsToken } from "@/lib/pms/oauth";
 import type { PmsAdapter, PmsCredentials, PmsListing, PmsReservation, PmsReservationOutcome } from "@/lib/pms/types";
 
@@ -130,6 +131,7 @@ type GuestyReservation = {
   checkOut: string;
   guestsCount: number | null;
   status: string;
+  guest?: { fullName?: string | null } | null;
 };
 
 // Guesty's documented status values: "reserved", "confirmed", "canceled",
@@ -171,7 +173,7 @@ async function fetchReservations(
 
   const params = new URLSearchParams({
     filters: JSON.stringify(filters),
-    fields: "checkIn checkOut guestsCount status",
+    fields: "checkIn checkOut guestsCount status guest.fullName",
   });
   const reservations = await guestyGet<GuestyReservation>("/reservations", params, token);
 
@@ -180,6 +182,7 @@ async function fetchReservations(
     checkIn: new Date(r.checkIn),
     checkOut: new Date(r.checkOut),
     guests: r.guestsCount,
+    guestName: guestNameFrom(r.guest?.fullName),
     status: r.status,
     outcome: outcomeFor(r.status),
   }));

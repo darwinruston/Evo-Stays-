@@ -6,6 +6,7 @@ import { getOrgModules } from "@/lib/modules";
 import { propertyDisplayName } from "@/lib/address";
 import { isRunningLow } from "@/lib/stock";
 import { CleanList, type CleanRow } from "@/components/CleanList";
+import { StayOnQuestions } from "@/components/StayOnQuestions";
 import { card } from "@/lib/ui";
 import { isCleanFinished, sameDayCounts, sameDayLabel } from "@/lib/cleans";
 import { cleanPrep } from "@/lib/cleanPrep";
@@ -73,7 +74,7 @@ export default async function AdminHomePage() {
   const turnovers = await turnoversFor(db, thisWeek.filter((c) => !isCleanFinished(c.status)));
   const todayIso = toIsoDate(new Date());
   const sameDayToday = thisWeek.filter(
-    (c) => c.scheduledFor && toIsoDate(c.scheduledFor) === todayIso && turnovers.get(c.id)?.sameDay,
+    (c) => c.scheduledFor && toIsoDate(c.scheduledFor) === todayIso && c.stayOn !== "ASK" && turnovers.get(c.id)?.sameDay,
   ).length;
 
   const tiles = [
@@ -102,6 +103,7 @@ export default async function AdminHomePage() {
     turnover: turnovers.get(c.id) ?? null,
     clash: clashes.has(c.id) ? sameDayLabel(c.assignedTo?.name, clashes.get(c.id)!) : null,
     arrival: arrivalLabel(c),
+    stayOnQuestion: c.stayOn === "ASK",
   }));
 
   return (
@@ -129,6 +131,8 @@ export default async function AdminHomePage() {
           </Link>
         ))}
       </div>
+
+      <StayOnQuestions db={db} property={inArea} />
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">

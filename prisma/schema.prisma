@@ -339,6 +339,9 @@ enum NotificationKind {
   // cancelled, or its cleaner's arrival time changed, so its times have moved
   // (see src/lib/linenNotify.ts).
   LINEN_SCHEDULE_CHANGED
+  // To staff: a clean falls on a day the same guest is booked either side, and
+  // needs keeping or removing (see src/lib/stayOn.ts).
+  STAY_ON_CHECK
   // To staff: the assigned cleaner hasn't confirmed what time they'll arrive
   // and the clean is now close (see checkUnconfirmedArrivals).
   ARRIVAL_UNCONFIRMED
@@ -606,6 +609,16 @@ enum CleanStatus {
   CANCELLED
 }
 
+// Whether a clean falls on a day the same guest is only moving from one booking
+// to the next (see src/lib/stayOn.ts). ASK: waiting for the office to keep or
+// remove it, and hidden from cleaners and linen companies until then.
+enum StayOn {
+  NONE
+  ASK
+  KEPT
+  REMOVED
+}
+
 // One turnover: a job at a property, for a cleaner, on a date. The cleaner
 // works it check-in -> check-out, which produces the CleanLog below.
 //
@@ -654,6 +667,11 @@ model Clean {
   // pass. Cleared whenever the clean is rescheduled -- a new date is a new
   // deadline, worth its own alert.
   atRiskNotifiedAt          DateTime?
+  // See StayOn above. stayOnWasSeen: the clean existed before it was held back,
+  // so people may have seen it and need telling what happens to it.
+  stayOn                    StayOn                @default(NONE)
+  stayOnWasSeen             Boolean               @default(false)
+  stayOnRemindedAt          DateTime?
   // Set on the cleans a repeating series made (see src/lib/cleanSeries.ts).
   series                    CleanSeries?          @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   seriesId                  String?
@@ -1180,6 +1198,9 @@ model SyncedBookingEvent {
   externalUid    String
   checkIn        DateTime
   checkOut       DateTime
+  // Only where the calendar's event title is plainly a name. Cleared a while
+  // after the stay ends.
+  guestName      String?
   clean          Clean?               @relation(fields: [cleanId], references: [id], onDelete: SetNull)
   cleanId        String?              @unique
   cancelled      Boolean              @default(false)
@@ -1217,6 +1238,14 @@ model SyncedPmsReservation {
   checkIn               DateTime
   checkOut              DateTime
   guests                Int?
+  // As the booking system sends it, used to spot a guest staying on. Cleared a
+  // while after the stay ends.
+  guestName             String?
+  // The adapter's own verdict that this is a real, confirmed booking.
+  confirmed             Boolean      @default(false)
+  // Confirmed, but too far ahead for a clean yet: one is made once it comes
+  // within the property's limit.
+  awaitingHorizon       Boolean      @default(false)
   clean                 Clean?       @relation(fields: [cleanId], references: [id], onDelete: SetNull)
   cleanId               String?      @unique
   cancelled             Boolean      @default(false)
