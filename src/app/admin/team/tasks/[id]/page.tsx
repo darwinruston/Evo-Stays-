@@ -7,6 +7,7 @@ import { formatDateOnly, formatDateTime, toDateInputValue } from "@/lib/dateOnly
 import { isOverdue } from "@/lib/tasks";
 import { repeatPhrase } from "@/lib/taskRepeat";
 import { Avatar } from "@/components/Avatar";
+import { RichText } from "@/components/RichText";
 import { TaskCommentForm } from "@/components/TaskCommentForm";
 import { TaskDetail } from "@/components/TaskDetail";
 import { SubtaskList } from "@/components/SubtaskList";
@@ -141,7 +142,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           <h2 id="updates-heading" className="text-xs font-medium tracking-wide text-zinc-500 uppercase">
             Updates{task.comments.length > 0 && ` (${task.comments.length})`}
           </h2>
-          <TaskCommentForm action={addTaskComment.bind(null, task.id)} />
+          <TaskCommentForm
+            action={addTaskComment.bind(null, task.id)}
+            people={people.filter((p) => p.id !== session.user.id)}
+          />
           {task.comments.length === 0 ? (
             <p className="text-sm text-zinc-500">No updates yet.</p>
           ) : (
@@ -156,7 +160,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                         <span className="font-medium">{author}</span>
                         <span className="text-xs text-zinc-500">{formatDateTime(c.createdAt)}</span>
                       </p>
-                      <p className="mt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{c.body}</p>
+                      <p className="mt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
+                        <RichText text={c.body} people={people} />
+                      </p>
                     </div>
                   </li>
                 );

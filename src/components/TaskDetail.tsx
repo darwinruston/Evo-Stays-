@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/actionResult";
 import { TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/tasks";
 import { badge, button, card } from "@/lib/ui";
+import { RichText } from "@/components/RichText";
 import { TaskAssignees } from "@/components/TaskAssignees";
 import { TaskForm, type TaskFormValues } from "@/components/TaskForm";
 
@@ -305,7 +306,9 @@ export function TaskDetail({
               Task info
             </h2>
             <div className={card(`${PANEL} mt-2 p-5`)}>
-              <p className="text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{task.description}</p>
+              <p className="text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
+                <RichText text={task.description} />
+              </p>
             </div>
           </section>
         )}

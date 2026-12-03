@@ -350,6 +350,8 @@ enum NotificationKind {
   // To the person a task is with, and whoever asked for it: someone added an
   // update to it.
   TASK_COMMENTED
+  // To a team member: someone named them with @ in an update on a task.
+  TASK_MENTIONED
   // To the people a task is with: it is due tomorrow or today, or has gone
   // past its due date (see src/lib/taskReminders.ts).
   TASK_DUE

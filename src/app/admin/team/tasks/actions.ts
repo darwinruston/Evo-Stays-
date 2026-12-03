@@ -5,6 +5,8 @@ import type { TaskStatus } from "@prisma/client";
 import { requireStaff } from "@/lib/authz";
 import { logAudit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
+import { findMentions } from "@/lib/richText";
+import { SYSTEM_USER_ID_PREFIX } from "@/lib/systemUser";
 import { formatDateOnly } from "@/lib/dateOnly";
 import {
   SUBTASKS_MAX,
@@ -337,8 +339,9 @@ export async function addSubtasks(taskId: string, formData: FormData): Promise<A
   refresh();
 }
 
-// An update on a task. Whoever it is with and whoever asked for it are told,
-// unless they wrote it themselves.
+// An update on a task. Anyone named in it with @ is told they are needed.
+// Whoever the task is with and whoever asked for it are told there is an
+// update. Nobody is told about their own, or told twice.
 export async function addTaskComment(id: string, formData: FormData): Promise<ActionResult> {
   const { session, db } = await requireStaff();
   const body = str(formData, "body");
@@ -361,20 +364,31 @@ export async function addTaskComment(id: string, formData: FormData): Promise<Ac
     summary: `Added an update to "${task.title}"`,
   });
 
-  const recipients = new Set<string | null>([task.createdById, ...task.assignees.map((a) => a.userId)]);
+  const team = await db.user.findMany({
+    where: { role: { in: ["ADMIN", "OFFICE"] }, NOT: { id: { startsWith: SYSTEM_USER_ID_PREFIX } } },
+    select: { id: true, name: true },
+  });
+  const mentioned = new Set(findMentions(body, team).flatMap((m) => m.ids));
+  mentioned.delete(session.user.id);
+
+  const recipients = new Set<string | null>([task.createdById, ...task.assignees.map((a) => a.userId), ...mentioned]);
   recipients.delete(null);
   recipients.delete(session.user.id);
   if (recipients.size > 0) {
     const preview = body.length > 140 ? `${body.slice(0, 137)}...` : body;
+    const who = session.user.name ?? "Someone";
     await notify(
       db,
-      [...recipients].map((userId) => ({
-        userId: userId as string,
-        kind: "TASK_COMMENTED" as const,
-        title: `${session.user.name ?? "Someone"} updated: ${task.title}`,
-        body: preview,
-        href: taskHref(id),
-      })),
+      [...recipients].map((userId) => {
+        const named = mentioned.has(userId as string);
+        return {
+          userId: userId as string,
+          kind: named ? ("TASK_MENTIONED" as const) : ("TASK_COMMENTED" as const),
+          title: named ? `${who} needs your attention: ${task.title}` : `${who} updated: ${task.title}`,
+          body: preview,
+          href: taskHref(id),
+        };
+      }),
     );
   }
 
