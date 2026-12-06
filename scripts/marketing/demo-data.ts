@@ -221,7 +221,7 @@ async function main() {
   await check("showcase-riverside", "fire-risk", "Fire risk assessment", 12, -120, 245);
 
   if (process.argv.includes("--tour")) {
-    // Marcus is checked in at two places: one waiting for its before photos,
+    // Marcus is checked in at two places: one waiting for its photos,
     // one that has got as far as the stock count.
     for (const [id, propertyId, photographed] of [
       ["showcase-tour-photos", "showcase-millstone", false],

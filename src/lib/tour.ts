@@ -118,10 +118,10 @@ function cleanerSlides(modules: Modules): TourSlide[] {
       alt: "The number of people cleaning and the check in button.",
     },
     {
-      title: "Photos before and after",
-      text: "Take photos as you find the place, and again once you have finished.",
+      title: "Photos when you finish",
+      text: "Once you have finished, take photos of the result. If you find the place in a bad state or something damaged, photograph it first and report it.",
       image: "cleaner-photos",
-      alt: "The step asking for before photos.",
+      alt: "The step asking for photos of the finished clean.",
     },
     ...(modules.stock
       ? [

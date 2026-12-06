@@ -106,7 +106,7 @@ Just as important, remove what does not apply. A line saying to empty a dishwash
 
 Once you have more than a couple of properties, the difficulty moves from writing the list to knowing it was done. Paper cannot tell you that. At that point it helps to have each clean recorded with its checklist, its photos and the time the cleaner arrived and left, all against the property.
 
-That is how [Evo Stays](/features) works: one standard list, extras added per property, before and after photos on the cleaner's phone, and anything wrong reported on the spot. The list above works perfectly well on paper too. Copy it, change it and make it yours.
+That is how [Evo Stays](/features) works: one standard list, extras added per property, photos of the finished clean on the cleaner's phone, and anything wrong reported on the spot. The list above works perfectly well on paper too. Copy it, change it and make it yours.
 `,
   faq: [
     {

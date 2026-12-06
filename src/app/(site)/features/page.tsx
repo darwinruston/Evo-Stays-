@@ -84,8 +84,8 @@ const AREAS: Area[] = [
       "Shows the access notes and key safe codes, only for the properties they are on",
       "Shows how the property should look, and any known problems, before they start",
       "A checklist room by room, with extras for that property",
-      "Before and after photos, as many as needed, straight from the camera",
-      "Steps cannot be skipped: the order is enforced, not just shown",
+      "Photos of the finished clean, plus before photos when a place is found damaged, straight from the camera",
+      "The order is enforced, not just shown: after photos and stock before check out",
       "Stock level in a tap, and a place for notes",
     ],
     image: {

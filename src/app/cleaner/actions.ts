@@ -74,7 +74,7 @@ export async function confirmArrival(cleanId: string, formData: FormData): Promi
 }
 
 // Arriving on site. Creates the visit record straight away rather than at
-// check-out, so the before photos taken in the next step have somewhere to
+// check-out, so the photos taken during the visit have somewhere to
 // live -- a log with departedAt still null is a visit in progress.
 //
 // Also where the cleaner says how many of them are cleaning (a helper or a
@@ -143,8 +143,9 @@ export async function updateTeamSize(cleanId: string, formData: FormData): Promi
 }
 
 // One stage's photos. Before and after go through the same action because
-// the only thing that differs is which stage they're filed under and which
-// step has to have been reached first.
+// the only thing that differs is which stage they're filed under. After photos
+// are needed on every clean. Before photos are optional: only for a place found
+// in a bad state or damaged, as a record of how it was left.
 export async function uploadCleanPhotos(
   cleanId: string,
   stage: "BEFORE" | "AFTER",
@@ -179,12 +180,6 @@ export async function uploadCleanPhotos(
   if (already) {
     return { error: `The ${stage.toLowerCase()} photos for this clean are already recorded.` };
   }
-  // After photos can't be filed before the before photos exist -- otherwise
-  // a direct POST could jump the queue the UI is enforcing.
-  if (stage === "AFTER" && !log.photos.some((p) => p.stage === "BEFORE")) {
-    return { error: "Add the before photos first." };
-  }
-
   const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) {
     return { error: "Pick at least one photo." };
@@ -289,9 +284,10 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
     return { error: "Check in before checking out." };
   }
 
-  const stages = new Set(clean.log.photos.map((p) => p.stage));
-  if (!stages.has("BEFORE") || !stages.has("AFTER")) {
-    return { error: "Both before and after photos are needed before checking out." };
+  // Only the after photos are required. Before photos are for a place found in
+  // a bad state, so most visits have none.
+  if (!clean.log.photos.some((p) => p.stage === "AFTER")) {
+    return { error: "Add the after photos before checking out." };
   }
 
   const itemIds = await configuredStockItemIds(db, clean.propertyId, session.user.organizationId);

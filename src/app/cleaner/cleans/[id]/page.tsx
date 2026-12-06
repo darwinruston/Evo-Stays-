@@ -50,7 +50,7 @@ export const metadata = { title: "Clean" };
 // derived from what's been captured rather than stored on the Clean -- a
 // column would be a second source of truth that could disagree with the
 // photos (and now stock counts) themselves.
-const STEPS = ["Arrive", "Before", "After", "Stock", "Finish"] as const;
+const STEPS = ["Arrive", "Photos", "Stock", "Finish"] as const;
 
 // Photos sharing a gallery name are swiped through together when opened.
 function PhotoGrid({ paths, alt, gallery, caption }: { paths: string[]; alt: string; gallery: string; caption: string }) {
@@ -77,18 +77,21 @@ function PhotoUploadStep({
   hint,
   submitLabel,
   pendingLabel,
+  inCard = false,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   heading: string;
   hint: string;
   submitLabel: string;
   pendingLabel: string;
+  // Already inside a card, whose own title says what this is.
+  inCard?: boolean;
 }) {
   return (
-    <ActionForm action={action} className={card("flex flex-col gap-3 p-4")}>
+    <ActionForm action={action} className={inCard ? "flex flex-col gap-3" : card("flex flex-col gap-3 p-4")}>
       <div>
-        <h2 className="text-sm font-medium">{heading}</h2>
-        <p className="mt-1 text-sm text-zinc-600">{hint}</p>
+        {!inCard && <h2 className="text-sm font-medium">{heading}</h2>}
+        <p className={inCard ? "text-sm text-zinc-600" : "mt-1 text-sm text-zinc-600"}>{hint}</p>
       </div>
       <PhotoPicker required />
       <SubmitButton pendingLabel={pendingLabel} size="lg" fullWidth>
@@ -259,13 +262,11 @@ export default async function CleanerCleanPage({
   const step =
     clean.status === "PENDING"
       ? 0
-      : before.length === 0
+      : after.length === 0
         ? 1
-        : after.length === 0
+        : !stockDone
           ? 2
-          : !stockDone
-            ? 3
-            : 4;
+          : 3;
 
   const prep = cleanPrep(clean.property, clean.guestCount);
 
@@ -376,20 +377,22 @@ export default async function CleanerCleanPage({
             <TeamSizeChange size={clean.log.teamSize} action={updateTeamSize.bind(null, clean.id)} />
           )}
 
-          {/* Step 2 -- before photos, required before anything else opens up. */}
+          {/* Step 2 -- do the work, then the after shots. Before photos are only
+              for a place found in a bad state, so they sit folded away. */}
           {step === 1 && (
-            <PhotoUploadStep
-              action={uploadCleanPhotos.bind(null, clean.id, "BEFORE")}
-              heading="Before photos"
-              hint="Photograph the place as you found it, before you touch anything. You'll need these before you can carry on."
-              submitLabel="Save before photos"
-              pendingLabel="Saving…"
-            />
-          )}
-
-          {/* Step 3 -- do the work, then the after shots. */}
-          {step === 2 && (
             <>
+              {before.length === 0 && (
+                <DetailsCard summary="Found it in a bad state? Add before photos">
+                  <PhotoUploadStep
+                    action={uploadCleanPhotos.bind(null, clean.id, "BEFORE")}
+                    heading="Before photos"
+                    inCard
+                    hint="Only if the place was left in a bad condition or something is damaged. Photograph it as you found it, then use Report a problem below so the office hears about it. Skip this otherwise."
+                    submitLabel="Save before photos"
+                    pendingLabel="Saving…"
+                  />
+                </DetailsCard>
+              )}
               <PhotoUploadStep
                 action={uploadCleanPhotos.bind(null, clean.id, "AFTER")}
                 heading="After photos"
@@ -397,17 +400,19 @@ export default async function CleanerCleanPage({
                 submitLabel="Save after photos"
                 pendingLabel="Saving…"
               />
-              <section className="flex flex-col gap-2">
-                <h2 className="text-sm font-medium text-zinc-500">Before ({before.length})</h2>
-                <PhotoGrid paths={before} alt={title} gallery="visit" caption="Before" />
-              </section>
+              {before.length > 0 && (
+                <section className="flex flex-col gap-2">
+                  <h2 className="text-sm font-medium text-zinc-500">Before ({before.length})</h2>
+                  <PhotoGrid paths={before} alt={title} gallery="visit" caption="Before" />
+                </section>
+              )}
             </>
           )}
 
-          {/* Step 4 -- what's on the shelf, one item at a time. Only reached
+          {/* Step 3 -- what's on the shelf, one item at a time. Only reached
               when the property actually has items configured; otherwise the
               step is skipped entirely. */}
-          {step === 3 && currentStockStep && (
+          {step === 2 && currentStockStep && (
             <StockLevelStep
               key={currentStockStep.level.stockItemId}
               action={recordStockLevel.bind(null, clean.id, currentStockStep.level.stockItemId)}
@@ -423,8 +428,8 @@ export default async function CleanerCleanPage({
             />
           )}
 
-          {/* Step 5 -- write it up and leave. */}
-          {step === 4 && (
+          {/* Step 4 -- write it up and leave. */}
+          {step === 3 && (
             <>
               <ActionForm
                 action={completeClean.bind(null, clean.id)}
@@ -448,9 +453,13 @@ export default async function CleanerCleanPage({
               </ActionForm>
 
               <section className="flex flex-col gap-2">
-                <h2 className="text-sm font-medium text-zinc-500">Before ({before.length})</h2>
-                <PhotoGrid paths={before} alt={title} gallery="visit" caption="Before" />
-                <h2 className="mt-2 text-sm font-medium text-zinc-500">After ({after.length})</h2>
+                {before.length > 0 && (
+                  <>
+                    <h2 className="text-sm font-medium text-zinc-500">Before ({before.length})</h2>
+                    <PhotoGrid paths={before} alt={title} gallery="visit" caption="Before" />
+                  </>
+                )}
+                <h2 className={`${before.length > 0 ? "mt-2 " : ""}text-sm font-medium text-zinc-500`}>After ({after.length})</h2>
                 <PhotoGrid paths={after} alt={title} gallery="visit" caption="After" />
               </section>
             </>

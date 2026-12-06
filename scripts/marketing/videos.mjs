@@ -255,7 +255,8 @@ function actor(page, reel) {
         x.fillStyle = "#bae6fd"; x.fillRect(340, 60, 220, 150);
         x.fillStyle = "#57534e"; x.font = "28px Segoe UI"; x.fillText("Drawn example, not a real photo", 250, 660);
         const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
-        const input = [...document.querySelectorAll("input[type=file]")].find((i) => i.multiple && !i.getAttribute("capture") && i.className.includes("hidden"));
+        // The one in the after photos form: the folded-away before photos come first on the page.
+        const input = [...document.querySelectorAll("form")].find((f) => f.textContent.includes("Save after photos"))?.querySelector("input[type=file][multiple].hidden");
         const data = new DataTransfer();
         data.items.add(new File([blob], "room.jpg", { type: "image/jpeg" }));
         input.files = data.files;
@@ -279,15 +280,11 @@ async function visit(a, wide) {
   await a.go("/cleaner/cleans/showcase-c1");
   await a.scroll("At the door: the way in, the checklist and what is in the place", wide ? 9 : 8);
   await a.tap("button", "check in", "They say how many are cleaning, and check in");
-  await a.focus("h2", "Before photos");
-  await a.addPhoto();
-  await a.focus("h2", "Before photos");
-  await a.show("Before photos, straight from the camera", 3);
-  await a.tap("button", "Save before photos", "Before photos, straight from the camera");
   await a.focus("h2", "After photos");
   await a.addPhoto();
   await a.focus("h2", "After photos");
-  await a.tap("button", "Save after photos", "Then the finished result");
+  await a.show("Photos of the finished clean, straight from the camera", 3);
+  await a.tap("button", "Save after photos", "Photos of the finished clean, straight from the camera");
   await a.focus("p", "Stock 1 of");
   await a.show("Stock is one tap an item, room by room. No counting", 4);
 }
