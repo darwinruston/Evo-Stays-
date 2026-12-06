@@ -22,6 +22,7 @@ import { decryptPmsCredentials } from "@/lib/pms/credentials";
 import { propertyDisplayName } from "@/lib/address";
 import { logAudit } from "@/lib/audit";
 import { CHECKLIST_ROOM_MAX, CHECKLIST_TEXT_MAX, normaliseRoom } from "@/lib/cleaningChecklist";
+import { QUESTION_MAX, QUESTIONS_PER_PROPERTY_MAX } from "@/lib/propertyQuestions";
 import {
   SAFETY_INTERVAL_MAX_MONTHS,
   SAFETY_NOTE_MAX,
@@ -679,6 +680,42 @@ export async function removePropertyChecklistItem(propertyId: string, itemId: st
   // Scoped to the property so a crafted POST can't remove another
   // property's item through this one's page.
   await db.propertyChecklistItem.deleteMany({ where: { id: itemId, propertyId } });
+
+  revalidatePath(`/admin/properties/${propertyId}`);
+  revalidatePath("/cleaner", "layout");
+}
+
+// An extra yes or no question this property asks its cleaner at check-out (see
+// PropertyQuestion in schema.prisma).
+export async function addPropertyQuestion(propertyId: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+
+  const text = str(formData, "text");
+  if (!text) return { error: "Write the question." };
+  if (text.length > QUESTION_MAX) return { error: `Keep the question under ${QUESTION_MAX} characters.` };
+
+  const property = await db.property.findFirst({ where: { id: propertyId }, select: { id: true } });
+  if (!property) return { error: "That property no longer exists." };
+  const existing = await db.propertyQuestion.findMany({ where: { propertyId }, select: { text: true } });
+  if (existing.length >= QUESTIONS_PER_PROPERTY_MAX) {
+    return { error: `A property can have up to ${QUESTIONS_PER_PROPERTY_MAX} questions. Remove one first.` };
+  }
+  if (existing.some((q) => q.text.toLowerCase() === text.toLowerCase())) {
+    return { error: "That question is already there." };
+  }
+
+  await db.propertyQuestion.create({ data: { organizationId: session.user.organizationId, propertyId, text } });
+
+  revalidatePath(`/admin/properties/${propertyId}`);
+  revalidatePath("/cleaner", "layout");
+}
+
+export async function removePropertyQuestion(propertyId: string, questionId: string) {
+  const { db } = await requireStaff();
+
+  // Scoped to the property so a crafted POST can't remove another property's
+  // question through this one's page. Answers already given keep their wording.
+  await db.propertyQuestion.deleteMany({ where: { id: questionId, propertyId } });
 
   revalidatePath(`/admin/properties/${propertyId}`);
   revalidatePath("/cleaner", "layout");

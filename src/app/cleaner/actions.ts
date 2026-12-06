@@ -16,6 +16,7 @@ import { plannedArrivalFor } from "@/lib/arrival";
 import { parseTeamSize, TEAM_SIZE_MAX } from "@/lib/teamSize";
 import { logAudit } from "@/lib/audit";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
+import { questionField } from "@/lib/propertyQuestions";
 import type { ActionResult } from "@/lib/actionResult";
 import type { LaundryLoadFormState } from "@/components/LaundryLoadWizard";
 import {
@@ -296,6 +297,18 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
     return { error: "Stock counts are needed before checking out." };
   }
 
+  // This property's own questions: the manager chose to ask them, so each one
+  // needs a yes or a no.
+  const questions = await db.propertyQuestion.findMany({
+    where: { propertyId: clean.propertyId },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, text: true },
+  });
+  const answers = questions.map((q) => ({ ...q, reply: formData.get(questionField(q.id)) }));
+  if (answers.some((a) => a.reply !== "yes" && a.reply !== "no")) {
+    return { error: "Answer the questions about this property before checking out." };
+  }
+
   // Optional -- only worth writing when there's actually something to flag.
   const note = str(formData, "note");
 
@@ -305,6 +318,15 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
     await tx.cleanLog.update({
       where: { id: clean.log!.id },
       data: { note, departedAt: new Date() },
+    });
+    await tx.cleanAnswer.createMany({
+      data: answers.map((a) => ({
+        organizationId: session.user.organizationId,
+        logId: clean.log!.id,
+        questionId: a.id,
+        questionText: a.text,
+        yes: a.reply === "yes",
+      })),
     });
     await tx.clean.update({ where: { id: cleanId }, data: { status: "COMPLETED" } });
   });

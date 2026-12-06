@@ -45,6 +45,8 @@ import {
   fetchPropertyPmsCoverPhoto,
   addPropertyChecklistItem,
   removePropertyChecklistItem,
+  addPropertyQuestion,
+  removePropertyQuestion,
   saveSafetyCheck,
   uploadSafetyDocuments,
   removeSafetyDocument,
@@ -63,6 +65,7 @@ import { formatDateOnly, toDateInputValue, todayDateOnly } from "@/lib/dateOnly"
 import { documentKind, formatBytes } from "@/lib/documentTypes";
 import { CleaningChecklist } from "@/components/CleaningChecklist";
 import { CHECKLIST_ROOM_MAX, CHECKLIST_TEXT_MAX, STANDARD_ROOMS } from "@/lib/cleaningChecklist";
+import { QUESTION_MAX } from "@/lib/propertyQuestions";
 import { setLaundryLoadCollected } from "../../laundry/actions";
 import { IssueList, toIssueRow } from "@/components/IssueList";
 import { sortIssuesByUrgency } from "@/lib/issues";
@@ -113,6 +116,7 @@ export default async function PropertyDetailPage({
         include: { cleaner: { select: { id: true, name: true } } },
       },
       checklistItems: { orderBy: { createdAt: "asc" } },
+      questions: { orderBy: { createdAt: "asc" } },
       safetyChecks: {
         orderBy: { createdAt: "asc" },
         include: {
@@ -579,6 +583,55 @@ export default async function PropertyDetailPage({
             </div>
           </details>
         </div>
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+          Extra questions{" "}
+          <span className="text-sm font-normal text-zinc-500">({property.questions.length})</span>
+          <InfoTooltip text="Yes or no questions the cleaner answers before checking out, only at this property. For example, “Was the welcome pack left out?”. Their answers are kept with the visit." />
+        </h2>
+
+        {property.questions.length > 0 && (
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {property.questions.map((q) => (
+              <li key={q.id} className={card("flex items-start justify-between gap-2 p-3")}>
+                <p className="min-w-0 text-sm [overflow-wrap:anywhere]">{q.text}</p>
+                <form action={removePropertyQuestion.bind(null, property.id, q.id)}>
+                  <PendingButton aria-label={`Remove ${q.text}`} className="text-xs text-zinc-400 hover:text-red-600">
+                    ✕
+                  </PendingButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <details className="group">
+          <summary
+            className={`${button("secondary", "sm")} inline-flex w-fit cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden`}
+          >
+            + Add question
+          </summary>
+          <ActionForm
+            action={addPropertyQuestion.bind(null, property.id)}
+            className={card("mt-3 flex flex-wrap items-end gap-3 p-4")}
+          >
+            <div className="flex min-w-48 flex-1 flex-col gap-1.5">
+              <label htmlFor="propertyQuestion" className="text-sm font-medium">
+                Question
+              </label>
+              <input
+                id="propertyQuestion"
+                name="text"
+                required
+                maxLength={QUESTION_MAX}
+                placeholder="e.g. Was the welcome pack left out?"
+                className={inputCompact}
+              />
+            </div>
+            <PendingButton className={button("primary", "sm")}>Add</PendingButton>
+          </ActionForm>
+        </details>
       </section>
       {modules.stock && (
       <section className="flex flex-col gap-3">

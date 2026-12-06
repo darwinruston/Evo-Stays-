@@ -12,6 +12,8 @@ type LogStockUsage = {
   stockItem: { name: string };
 };
 
+type LogAnswer = { id: string; questionText: string; yes: boolean };
+
 type LogLike = {
   note: string | null;
   arrivedAt: Date | null;
@@ -20,6 +22,7 @@ type LogLike = {
   recordedBy: { name: string };
   photos: LogPhoto[];
   stockUsage?: LogStockUsage[];
+  answers?: LogAnswer[];
 };
 
 function PhotoGroup({ title, photos, alt }: { title: string; photos: LogPhoto[]; alt: string }) {
@@ -63,6 +66,24 @@ function StockUsageGroup({ usage }: { usage: LogStockUsage[] }) {
   );
 }
 
+// The property's own questions and what the cleaner answered.
+function AnswersGroup({ answers }: { answers: LogAnswer[] }) {
+  if (answers.length === 0) return null;
+  return (
+    <div className="flex max-w-sm flex-col gap-2">
+      <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase">Questions answered</h3>
+      <ul className={card("divide-y divide-black/5 px-4 py-1")}>
+        {answers.map((a) => (
+          <li key={a.id} className="flex items-center justify-between gap-4 py-2 text-sm">
+            <span className="min-w-0 text-zinc-600 [overflow-wrap:anywhere]">{a.questionText}</span>
+            <span className="shrink-0 font-medium text-zinc-900">{a.yes ? "Yes" : "No"}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 // What actually happened on a turnover. Shown to staff, to the cleaner who
 // did it, and to the owning client -- there's nothing here a host shouldn't
 // see about their own property.
@@ -86,6 +107,7 @@ export function CleanLogView({ log, alt }: { log: LogLike; alt: string }) {
 
       <PhotoGroup title="Before" photos={log.photos.filter((p) => p.stage === "BEFORE")} alt={alt} />
       <PhotoGroup title="After" photos={log.photos.filter((p) => p.stage === "AFTER")} alt={alt} />
+      {log.answers && <AnswersGroup answers={log.answers} />}
       {log.stockUsage && <StockUsageGroup usage={log.stockUsage} />}
     </div>
   );

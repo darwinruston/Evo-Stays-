@@ -40,6 +40,7 @@ import { defaultArrivalTime, formatTimeOfDay } from "@/lib/arrival";
 import { SafeImage } from "@/components/SafeImage";
 import { getOrgModules } from "@/lib/modules";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
+import { questionField } from "@/lib/propertyQuestions";
 import { TeamSizeStepper } from "@/components/TeamSizeStepper";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
 
@@ -173,6 +174,7 @@ export default async function CleanerCleanPage({
           stockLevels: { include: { stockItem: true } },
           images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
           checklistItems: { orderBy: { createdAt: "asc" }, select: { room: true, text: true } },
+          questions: { orderBy: { createdAt: "asc" }, select: { id: true, text: true } },
           // Anything already known to be wrong here and not yet fixed --
           // so the cleaner isn't surprised by it, and doesn't spend time
           // reporting the same broken shower a second time.
@@ -188,6 +190,7 @@ export default async function CleanerCleanPage({
           recordedBy: { select: { name: true } },
           photos: true,
           stockUsage: { include: { stockItem: true } },
+          answers: { orderBy: { createdAt: "asc" } },
         },
       },
     },
@@ -435,6 +438,32 @@ export default async function CleanerCleanPage({
                 action={completeClean.bind(null, clean.id)}
                 className={card("flex flex-col gap-3 p-4")}
               >
+                {clean.property.questions.length > 0 && (
+                  <div className="flex flex-col gap-3 border-b border-black/5 pb-4">
+                    <h2 className="text-sm font-medium">Questions for this property</h2>
+                    {clean.property.questions.map((q) => (
+                      <fieldset key={q.id} className="flex flex-col gap-2">
+                        <legend className="text-sm text-zinc-700">{q.text}</legend>
+                        <div className="flex gap-2">
+                          {(["yes", "no"] as const).map((value) => (
+                            <label key={value} className="flex-1">
+                              <input
+                                type="radio"
+                                name={questionField(q.id)}
+                                value={value}
+                                required
+                                className="peer sr-only"
+                              />
+                              <span className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-black/15 text-sm font-medium text-zinc-700 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-teal-700 peer-focus-visible:ring-offset-2">
+                                {value === "yes" ? "Yes" : "No"}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
+                  </div>
+                )}
                 <div>
                   <h2 className="text-sm font-medium">Notes</h2>
                   <p className="mt-1 text-sm text-zinc-600">

@@ -132,6 +132,8 @@ model Organization {
   issues                Issue[]
   issuePhotos           IssuePhoto[]
   checklistItems        PropertyChecklistItem[]
+  propertyQuestions     PropertyQuestion[]
+  cleanAnswers          CleanAnswer[]
   propertySafetyChecks  PropertySafetyCheck[]
   tasks                 Task[]
   taskComments          TaskComment[]
@@ -251,8 +253,9 @@ model User {
   createdAt            DateTime                @default(now())
   updatedAt            DateTime                @updatedAt
 
-  createdCleanSeries    CleanSeries[] @relation("CleanSeriesCreator")
-  assignedCleanSeries   CleanSeries[] @relation("CleanSeriesAssignee")
+  createdCleanSeries  CleanSeries[] @relation("CleanSeriesCreator")
+  assignedCleanSeries CleanSeries[] @relation("CleanSeriesAssignee")
+
   @@index([organizationId])
 }
 
@@ -464,63 +467,63 @@ enum PropertyType {
 // bath count, and how many guests it sleeps -- rather than floor area, which
 // is what the sibling app's quoting model needed.
 model Property {
-  id                 String                  @id @default(cuid())
-  organization       Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  organizationId     String
-  client             Client                  @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  clientId           String
+  id                String             @id @default(cuid())
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId    String
+  client            Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId          String
   // The listing name ("Riverside Loft") -- often synced straight from the
   // connected PMS, so it's a guest-facing marketing title, not necessarily
   // something staff and cleaners recognise the property by at a glance.
-  name               String?
+  name              String?
   // A short internal name staff actually call the property by ("The Blue
   // House") -- takes over from `name` everywhere a property is displayed to
   // staff or cleaners (see propertyDisplayName in src/lib/address.ts),
   // including on clean tasks. `name` and the address stay untouched
   // underneath, so a PMS re-sync never overwrites this.
-  nickname           String?
-  address            String
+  nickname          String?
+  address           String
   // The patch this property is in, named by the company ("Sussex",
   // "London"). Staff can choose to see only certain areas (see
   // src/lib/areas.ts). Null means not sorted yet, and it is always shown.
-  area               String?
+  area              String?
   // Set when the address was picked from an autocomplete rather than typed
   // freehand. Null if never matched to a location.
-  latitude           Float?
-  longitude          Float?
+  latitude          Float?
+  longitude         Float?
   // The linen company that delivers to and collects from this property.
   // Null means none: it doesn't appear on any linen schedule.
-  laundryFacility    LaundryFacility?        @relation(fields: [laundryFacilityId], references: [id], onDelete: SetNull)
-  laundryFacilityId  String?
-  type               PropertyType            @default(APARTMENT)
+  laundryFacility   LaundryFacility?   @relation(fields: [laundryFacilityId], references: [id], onDelete: SetNull)
+  laundryFacilityId String?
+  type              PropertyType       @default(APARTMENT)
   // Short let unless said otherwise, which is what every property was
   // before this was asked.
-  management         PropertyManagement      @default(SHORT_LET)
-  bedrooms           Int?
-  bathrooms          Int?
-  maxOccupancy       Int?
+  management        PropertyManagement @default(SHORT_LET)
+  bedrooms          Int?
+  bathrooms         Int?
+  maxOccupancy      Int?
   // Extra sleeping capacity already counted into maxOccupancy but not from
   // a bedroom -- a double sofa bed sleeping 2, say. Null/0 means no sofa
   // bed. A changeover needs it prepared when the booking's guest count runs
   // higher than maxOccupancy minus this, i.e. more guests than the
   // bedrooms alone sleep. See cleanPrep in src/lib/cleanPrep.ts.
-  sofaBedSleeps      Int?
+  sofaBedSleeps     Int?
   // Preset access-point keys (e.g. ["KEY_SAFE","LIFT"]) -- a JSON string
   // array since SQLite/Prisma has no native scalar list type here.
-  accessOptions      Json?
+  accessOptions     Json?
   // The code for each way in that has one, keyed by access option, e.g.
   // {"LOCKBOX": "4821"} (see ACCESS_CODE_LABELS in src/lib/accessOptions.ts).
-  accessCodes        Json?
+  accessCodes       Json?
   // Free text for anything the presets don't cover: key safe codes, alarm
   // codes, parking, which bin day. The cleaner reads this on site.
-  accessNotes        String?
-  notes              String?
+  accessNotes       String?
+  notes             String?
   // Floor on billable hours per visit, e.g. 2 -- a cleaner who finishes in
   // 40 minutes because the property was left tidy still gets paid for the
   // minimum, so there's no incentive to rush. Null means the toggle is off
   // and invoices bill actual check-in/check-out time only. See
   // generateInvoices in src/lib/invoices.ts.
-  minBillableHours   Float?
+  minBillableHours  Float?
   // How far into the future calendar sync will create cleans for this
   // property's feeds, e.g. 31 -- a booking checking out further out than
   // that is simply skipped on this sync and picked up on a later one once
@@ -528,13 +531,13 @@ model Property {
   // year out. Null means no limit. Applies to every feed under this
   // property (one property can list on several platforms). See
   // syncCalendarFeed in src/lib/icalSync.ts.
-  syncHorizonDays    Int?
+  syncHorizonDays   Int?
   // The listing's standard guest check-in time, "HH:MM" (e.g. "15:00").
   // Only used when a synced booking arrives without a real time of its own
   // -- an all-day iCal event, or a PMS's date-only checkIn -- so a
   // same-day turnover can still show a "finish by" deadline instead of just
   // "guests arrive today". Null means unknown. See src/lib/turnover.ts.
-  checkInTime        String?
+  checkInTime       String?
   // Which PMS pmsListingId below belongs to -- denormalised from
   // Client.pmsProvider at link/import time rather than joined through the
   // client on every read, and load-bearing, not just a convenience: listing
@@ -542,7 +545,7 @@ model Property {
   // uniqueness constraint below needs the provider in it too, or two
   // clients on two different providers could coincidentally collide on the
   // same opaque id.
-  pmsProvider        PmsProvider?
+  pmsProvider       PmsProvider?
   // The PMS listing this property maps to -- a listing already aggregates
   // every channel (Airbnb, Vrbo, ...) into one reservation feed, unlike iCal
   // where each channel publishes its own separate URL, so this is a single
@@ -553,17 +556,17 @@ model Property {
   // well past 2^53 (rules out a JS number without silent rounding) and past
   // 32-bit INT range too. Never used numerically, only as an opaque id sent
   // back to the provider, so there's no reason it needs to be one.
-  pmsListingId       String?
+  pmsListingId      String?
 
   // What is in the property (see src/lib/amenities.ts). amenities is the
   // booking system's list, as sent. amenityAdded / amenityRemoved are staff
   // corrections to the ones that matter, and amenitiesCheckedAt is when staff
   // last saved them.
-  amenities          String[]  @default([])
+  amenities          String[]                @default([])
   amenitiesSyncedAt  DateTime?
   amenitiesCheckedAt DateTime?
-  amenityAdded       String[]  @default([])
-  amenityRemoved     String[]  @default([])
+  amenityAdded       String[]                @default([])
+  amenityRemoved     String[]                @default([])
   pmsLastSyncedAt    DateTime?
   pmsLastSyncError   String?
   images             PropertyImage[]
@@ -575,12 +578,14 @@ model Property {
   designatedCleaners PropertyCleaner[]
   issues             Issue[]
   checklistItems     PropertyChecklistItem[]
+  questions          PropertyQuestion[]
   safetyChecks       PropertySafetyCheck[]
   tasks              Task[]
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
 
-  cleanSeries           CleanSeries[]
+  cleanSeries CleanSeries[]
+
   @@unique([organizationId, pmsProvider, pmsListingId])
   @@index([clientId])
   @@index([organizationId])
@@ -753,6 +758,8 @@ model CleanLog {
   teamSize       Int             @default(1)
   photos         CleanPhoto[]
   stockUsage     StockUsageLog[]
+  // The cleaner's answers to the property's own questions (see PropertyQuestion).
+  answers        CleanAnswer[]
   // At most one -- a visit can only ever be billed once, even across
   // separate invoice generation runs. See src/lib/invoices.ts.
   invoiceLine    InvoiceLine?
@@ -962,10 +969,10 @@ model Invoice {
   // (see src/lib/xero.ts). xeroPaymentId is the payment recorded against that
   // bill when it was marked paid here. xeroError holds the last thing Xero
   // refused, shown beside a retry button, and cleared on the next success.
-  xeroInvoiceId  String?
-  xeroSyncedAt   DateTime?
-  xeroPaymentId  String?
-  xeroError      String?
+  xeroInvoiceId String?
+  xeroSyncedAt  DateTime?
+  xeroPaymentId String?
+  xeroError     String?
 
   @@index([organizationId])
   @@index([cleanerId])
@@ -1383,6 +1390,40 @@ model PropertyChecklistItem {
 
   @@index([organizationId])
   @@index([propertyId])
+}
+
+// An extra yes or no question one property asks at check-out, set by the
+// manager: "Was the welcome pack left out?". Answered on every visit there.
+model PropertyQuestion {
+  id             String        @id @default(cuid())
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  property       Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId     String
+  text           String
+  createdAt      DateTime      @default(now())
+  answers        CleanAnswer[]
+
+  @@index([organizationId])
+  @@index([propertyId])
+}
+
+// One answer on one visit. The words of the question are copied in, so the
+// record still reads properly after the manager changes or removes the question.
+model CleanAnswer {
+  id             String            @id @default(cuid())
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  log            CleanLog          @relation(fields: [logId], references: [id], onDelete: Cascade)
+  logId          String
+  question       PropertyQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  questionId     String?
+  questionText   String
+  yes            Boolean
+  createdAt      DateTime          @default(now())
+
+  @@index([organizationId])
+  @@index([logId])
 }
 
 // A health and safety check a property needs repeating -- a gas safety
