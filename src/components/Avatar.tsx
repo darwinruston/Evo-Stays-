@@ -6,10 +6,13 @@ export function Avatar({
   name,
   photoPath,
   size = 40,
+  tone,
 }: {
   name: string;
   photoPath?: string | null;
   size?: number;
+  // Colour classes for the initials circle, where the person has a colour of their own.
+  tone?: string;
 }) {
   if (photoPath) {
     return (
@@ -37,7 +40,7 @@ export function Avatar({
   return (
     <div
       style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-full bg-teal-100 font-medium text-teal-800"
+      className={`flex shrink-0 items-center justify-center rounded-full font-medium ${tone ?? "bg-teal-100 text-teal-800"}`}
     >
       {initials}
     </div>

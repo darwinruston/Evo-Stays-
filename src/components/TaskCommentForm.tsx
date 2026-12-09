@@ -20,14 +20,28 @@ function mentionBeingTyped(text: string, cursor: number): { at: number; query: s
 export function TaskCommentForm({
   action,
   people,
+  id = "task-update",
+  initialValue = "",
+  submitLabel = "Add update",
+  pendingLabel = "Adding…",
+  onDone,
+  onCancel,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   // Who can be mentioned: the office team, without the person typing.
   people: Mentionable[];
+  id?: string;
+  // Set when changing an update that is already there.
+  initialValue?: string;
+  submitLabel?: string;
+  pendingLabel?: string;
+  // Called once the server has accepted it.
+  onDone?: () => void;
+  onCancel?: () => void;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState("");
-  const [cursor, setCursor] = useState(0);
+  const [text, setText] = useState(initialValue);
+  const [cursor, setCursor] = useState(initialValue.length);
   const [highlighted, setHighlighted] = useState(0);
   // The @ whose list was closed with Escape, so it doesn't spring back.
   const [dismissed, setDismissed] = useState<number | null>(null);
@@ -47,7 +61,9 @@ export function TaskCommentForm({
   const active = Math.min(highlighted, offered.length - 1);
 
   const named = new Set(findMentions(text, people).flatMap((m) => m.ids));
-  const told = people.filter((p) => named.has(p.id)).map((p) => p.name);
+  // Anyone already named in the words being changed has been told already.
+  const alreadyTold = new Set(findMentions(initialValue, people).flatMap((m) => m.ids));
+  const told = people.filter((p) => named.has(p.id) && !alreadyTold.has(p.id)).map((p) => p.name);
 
   function place(next: string, at: number) {
     setText(next);
@@ -85,9 +101,10 @@ export function TaskCommentForm({
           setError(result.error);
           return;
         }
-        setText("");
-        setCursor(0);
+        setText(initialValue);
+        setCursor(initialValue.length);
         setDismissed(null);
+        onDone?.();
       } catch {
         setError("Something went wrong.");
       }
@@ -101,12 +118,13 @@ export function TaskCommentForm({
         submit(new FormData(e.currentTarget));
       }}
       className={card("flex flex-col gap-3 p-4 ring-1 ring-black/[0.04]")}>
-      <label htmlFor="task-update" className="sr-only">
-        Add an update
+      <label htmlFor={id} className="sr-only">
+        {initialValue ? "Change your update" : "Add an update"}
       </label>
       <textarea
         ref={box}
-        id="task-update"
+        id={id}
+        autoFocus={initialValue !== ""}
         name="body"
         rows={3}
         required
@@ -133,12 +151,12 @@ export function TaskCommentForm({
             setDismissed(typing.at);
           }
         }}
-        aria-controls={offered.length > 0 ? "mention-list" : undefined}
+        aria-controls={offered.length > 0 ? `${id}-mentions` : undefined}
         placeholder="Add an update. Type @ to get a colleague's attention"
         className={`${inputCompact} resize-y`}
       />
       {offered.length > 0 && (
-        <ul id="mention-list" role="listbox" aria-label="Team members" className="-mt-1 max-h-56 overflow-y-auto rounded-lg border border-black/10 py-1">
+        <ul id={`${id}-mentions`} role="listbox" aria-label="Team members" className="-mt-1 max-h-56 overflow-y-auto rounded-lg border border-black/10 py-1">
           {offered.map((person, i) => (
             <li key={person.id} role="option" aria-selected={i === active}>
               <button
@@ -166,9 +184,16 @@ export function TaskCommentForm({
             {error ?? (told.length > 0 ? `${new Intl.ListFormat("en-GB").format(told)} will be told they're needed.` : "")}
           </p>
         </div>
-        <button type="submit" disabled={pending} className={`${button("primary", "sm")} shrink-0`}>
-          {pending ? "Adding…" : "Add update"}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {onCancel && (
+            <button type="button" onClick={onCancel} disabled={pending} className={button("secondary", "sm")}>
+              Cancel
+            </button>
+          )}
+          <button type="submit" disabled={pending} className={button("primary", "sm")}>
+            {pending ? pendingLabel : submitLabel}
+          </button>
+        </div>
       </div>
     </form>
   );

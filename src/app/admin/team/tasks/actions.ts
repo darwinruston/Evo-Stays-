@@ -395,6 +395,57 @@ export async function addTaskComment(id: string, formData: FormData): Promise<Ac
   refresh();
 }
 
+// Changing an update afterwards. Only whoever wrote it can. Anyone newly named in
+// the new words is told they are needed; nobody else hears about the change.
+export async function editTaskComment(taskId: string, commentId: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+  const body = str(formData, "body");
+  if (!body) return { error: "Write something first" };
+  if (body.length > TASK_COMMENT_MAX) return { error: `Keep an update under ${TASK_COMMENT_MAX} characters` };
+
+  // Looked up through the task, so a crafted id can't reach another task's update.
+  const comment = await db.taskComment.findFirst({
+    where: { id: commentId, taskId },
+    select: { authorId: true, body: true, task: { select: { title: true } } },
+  });
+  if (!comment) return { error: "That update no longer exists" };
+  if (comment.authorId !== session.user.id) return { error: "You can only change your own updates" };
+  if (body === comment.body) return;
+
+  await db.taskComment.update({ where: { id: commentId }, data: { body, editedAt: new Date() } });
+  await logAudit(db, {
+    actorId: session.user.id,
+    entityType: "Task",
+    entityId: taskId,
+    summary: `Edited an update on "${comment.task.title}"`,
+  });
+
+  const team = await db.user.findMany({
+    where: { role: { in: ["ADMIN", "OFFICE"] }, NOT: { id: { startsWith: SYSTEM_USER_ID_PREFIX } } },
+    select: { id: true, name: true },
+  });
+  const before = new Set(findMentions(comment.body, team).flatMap((m) => m.ids));
+  const added = findMentions(body, team)
+    .flatMap((m) => m.ids)
+    .filter((userId) => !before.has(userId) && userId !== session.user.id);
+  if (added.length > 0) {
+    const preview = body.length > 140 ? `${body.slice(0, 137)}...` : body;
+    const who = session.user.name ?? "Someone";
+    await notify(
+      db,
+      [...new Set(added)].map((userId) => ({
+        userId,
+        kind: "TASK_MENTIONED" as const,
+        title: `${who} needs your attention: ${comment.task.title}`,
+        body: preview,
+        href: taskHref(taskId),
+      })),
+    );
+  }
+
+  refresh();
+}
+
 // The person who created a task or an Admin can delete it.
 export async function deleteTask(id: string): Promise<ActionResult> {
   const { session, db } = await requireStaff();

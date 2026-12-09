@@ -6,12 +6,12 @@ import { SYSTEM_USER_ID_PREFIX } from "@/lib/systemUser";
 import { formatDateOnly, formatDateTime, toDateInputValue } from "@/lib/dateOnly";
 import { isOverdue } from "@/lib/tasks";
 import { repeatPhrase } from "@/lib/taskRepeat";
-import { Avatar } from "@/components/Avatar";
-import { RichText } from "@/components/RichText";
 import { TaskCommentForm } from "@/components/TaskCommentForm";
+import { TaskCommentItem } from "@/components/TaskCommentItem";
+import { toneLookup } from "@/lib/personTone";
 import { TaskDetail } from "@/components/TaskDetail";
 import { SubtaskList } from "@/components/SubtaskList";
-import { addSubtasks, addTaskComment, claimTask, deleteTask, setTaskStatus, updateTask } from "../actions";
+import { addSubtasks, addTaskComment, claimTask, deleteTask, editTaskComment, setTaskStatus, updateTask } from "../actions";
 
 export const metadata = { title: "Task" };
 
@@ -55,6 +55,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   ]);
   if (!task) notFound();
 
+  const toneOf = toneLookup(people.map((p) => p.id));
   const properties = propertyRows
     .map((p) => ({ id: p.id, name: propertyDisplayName(p) }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -150,23 +151,19 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             <p className="text-sm text-zinc-500">No updates yet.</p>
           ) : (
             <ul className="flex flex-col gap-4">
-              {task.comments.map((c) => {
-                const author = c.author?.name ?? "Former team member";
-                return (
-                  <li key={c.id} className="flex gap-3">
-                    <Avatar name={author} size={32} />
-                    <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-black/[0.035] px-4 py-3">
-                      <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                        <span className="font-medium">{author}</span>
-                        <span className="text-xs text-zinc-500">{formatDateTime(c.createdAt)}</span>
-                      </p>
-                      <p className="mt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
-                        <RichText text={c.body} people={people} />
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
+              {task.comments.map((c) => (
+                <TaskCommentItem
+                  key={c.id}
+                  id={c.id}
+                  author={c.author?.name ?? "Former team member"}
+                  tone={toneOf(c.authorId)}
+                  when={formatDateTime(c.createdAt)}
+                  edited={c.editedAt !== null}
+                  body={c.body}
+                  people={people}
+                  edit={c.authorId === session.user.id ? editTaskComment.bind(null, task.id, c.id) : undefined}
+                />
+              ))}
             </ul>
           )}
         </section>

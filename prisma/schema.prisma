@@ -1593,6 +1593,8 @@ model TaskComment {
   authorId       String?
   body           String
   createdAt      DateTime     @default(now())
+  // Set when the author changes the words afterwards.
+  editedAt       DateTime?
 
   @@index([organizationId])
   @@index([taskId, createdAt])
