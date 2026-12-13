@@ -23,6 +23,7 @@ import { propertyDisplayName } from "@/lib/address";
 import { logAudit } from "@/lib/audit";
 import { CHECKLIST_ROOM_MAX, CHECKLIST_TEXT_MAX, normaliseRoom } from "@/lib/cleaningChecklist";
 import { QUESTION_MAX, QUESTIONS_PER_PROPERTY_MAX } from "@/lib/propertyQuestions";
+import { addWelcomeItemRecord, removeWelcomeItemRecord } from "@/lib/welcomePackRecords";
 import {
   SAFETY_INTERVAL_MAX_MONTHS,
   SAFETY_NOTE_MAX,
@@ -680,6 +681,26 @@ export async function removePropertyChecklistItem(propertyId: string, itemId: st
   // Scoped to the property so a crafted POST can't remove another
   // property's item through this one's page.
   await db.propertyChecklistItem.deleteMany({ where: { id: itemId, propertyId } });
+
+  revalidatePath(`/admin/properties/${propertyId}`);
+  revalidatePath("/cleaner", "layout");
+}
+
+// The office's changes to a property's welcome pack (cleaners have their own, in
+// src/app/cleaner/actions.ts).
+export async function addWelcomeItem(propertyId: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+  const who = { organizationId: session.user.organizationId, actorId: session.user.id, propertyId };
+  const result = await addWelcomeItemRecord(db, who, formData);
+  if (result) return result;
+
+  revalidatePath(`/admin/properties/${propertyId}`);
+  revalidatePath("/cleaner", "layout");
+}
+
+export async function removeWelcomeItem(propertyId: string, itemId: string) {
+  const { session, db } = await requireStaff();
+  await removeWelcomeItemRecord(db, { organizationId: session.user.organizationId, actorId: session.user.id, propertyId }, itemId);
 
   revalidatePath(`/admin/properties/${propertyId}`);
   revalidatePath("/cleaner", "layout");

@@ -134,6 +134,8 @@ model Organization {
   checklistItems        PropertyChecklistItem[]
   propertyQuestions     PropertyQuestion[]
   cleanAnswers          CleanAnswer[]
+  welcomeItems          PropertyWelcomeItem[]
+  cleanWelcomeItems     CleanWelcomeItem[]
   propertySafetyChecks  PropertySafetyCheck[]
   tasks                 Task[]
   taskComments          TaskComment[]
@@ -579,6 +581,7 @@ model Property {
   issues             Issue[]
   checklistItems     PropertyChecklistItem[]
   questions          PropertyQuestion[]
+  welcomeItems       PropertyWelcomeItem[]
   safetyChecks       PropertySafetyCheck[]
   tasks              Task[]
   createdAt          DateTime                @default(now())
@@ -741,12 +744,12 @@ model CleanSeries {
 // job (which can be rescheduled, reassigned, cancelled) stays distinct from
 // what actually happened on site.
 model CleanLog {
-  id             String          @id @default(cuid())
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id             String             @id @default(cuid())
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   organizationId String
-  clean          Clean           @relation(fields: [cleanId], references: [id], onDelete: Cascade)
-  cleanId        String          @unique
-  recordedBy     User            @relation(fields: [recordedById], references: [id])
+  clean          Clean              @relation(fields: [cleanId], references: [id], onDelete: Cascade)
+  cleanId        String             @unique
+  recordedBy     User               @relation(fields: [recordedById], references: [id])
   recordedById   String
   note           String?
   arrivedAt      DateTime?
@@ -755,11 +758,13 @@ model CleanLog {
   // check-in (a team of two arrives and both are on the clock), and the invoice
   // bills people x time, so hourly pay scales with the team. See
   // src/lib/invoices.ts. Staff can correct it until the visit is invoiced.
-  teamSize       Int             @default(1)
+  teamSize       Int                @default(1)
   photos         CleanPhoto[]
   stockUsage     StockUsageLog[]
   // The cleaner's answers to the property's own questions (see PropertyQuestion).
   answers        CleanAnswer[]
+  // What of the welcome pack was put out on this visit.
+  welcomeItems   CleanWelcomeItem[]
   // At most one -- a visit can only ever be billed once, even across
   // separate invoice generation runs. See src/lib/invoices.ts.
   invoiceLine    InvoiceLine?
@@ -767,9 +772,9 @@ model CleanLog {
   // -- a visit belongs to at most one load. SetNull (not Cascade) so
   // deleting a load frees its logs back to unlinked rather than losing the
   // visit record itself.
-  laundryLoad    LaundryLoad?    @relation(fields: [laundryLoadId], references: [id], onDelete: SetNull)
+  laundryLoad    LaundryLoad?       @relation(fields: [laundryLoadId], references: [id], onDelete: SetNull)
   laundryLoadId  String?
-  createdAt      DateTime        @default(now())
+  createdAt      DateTime           @default(now())
 
   @@index([organizationId])
 }
@@ -1421,6 +1426,43 @@ model CleanAnswer {
   questionText   String
   yes            Boolean
   createdAt      DateTime          @default(now())
+
+  @@index([organizationId])
+  @@index([logId])
+}
+
+// One thing in a property's welcome pack, left out for each guest. Separate from
+// stock: stock is what is kept at the property, this is what gets set out.
+// Cleaners and the office can both change the list.
+model PropertyWelcomeItem {
+  id             String             @id @default(cuid())
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  property       Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId     String
+  name           String
+  quantity       Int                @default(1)
+  createdAt      DateTime           @default(now())
+  visits         CleanWelcomeItem[]
+
+  @@index([organizationId])
+  @@index([propertyId])
+}
+
+// Whether one item was put out on one visit. Name and quantity are copied in, so
+// the record still reads properly after the pack changes.
+model CleanWelcomeItem {
+  id             String               @id @default(cuid())
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  log            CleanLog             @relation(fields: [logId], references: [id], onDelete: Cascade)
+  logId          String
+  item           PropertyWelcomeItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  itemId         String?
+  name           String
+  quantity       Int
+  putOut         Boolean
+  createdAt      DateTime             @default(now())
 
   @@index([organizationId])
   @@index([logId])

@@ -87,6 +87,7 @@ export default async function CleanDetailPage({
           photos: true,
           stockUsage: { include: { stockItem: true } },
           answers: { orderBy: { createdAt: "asc" } },
+          welcomeItems: { orderBy: { createdAt: "asc" } },
           invoiceLine: { select: { id: true } },
         },
       },

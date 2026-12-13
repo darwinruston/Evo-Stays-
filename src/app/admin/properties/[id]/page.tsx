@@ -47,6 +47,8 @@ import {
   removePropertyChecklistItem,
   addPropertyQuestion,
   removePropertyQuestion,
+  addWelcomeItem,
+  removeWelcomeItem,
   saveSafetyCheck,
   uploadSafetyDocuments,
   removeSafetyDocument,
@@ -66,6 +68,7 @@ import { documentKind, formatBytes } from "@/lib/documentTypes";
 import { CleaningChecklist } from "@/components/CleaningChecklist";
 import { CHECKLIST_ROOM_MAX, CHECKLIST_TEXT_MAX, STANDARD_ROOMS } from "@/lib/cleaningChecklist";
 import { QUESTION_MAX } from "@/lib/propertyQuestions";
+import { WelcomePackEditor } from "@/components/WelcomePackEditor";
 import { setLaundryLoadCollected } from "../../laundry/actions";
 import { IssueList, toIssueRow } from "@/components/IssueList";
 import { sortIssuesByUrgency } from "@/lib/issues";
@@ -117,6 +120,7 @@ export default async function PropertyDetailPage({
       },
       checklistItems: { orderBy: { createdAt: "asc" } },
       questions: { orderBy: { createdAt: "asc" } },
+      welcomeItems: { orderBy: { createdAt: "asc" } },
       safetyChecks: {
         orderBy: { createdAt: "asc" },
         include: {
@@ -583,6 +587,19 @@ export default async function PropertyDetailPage({
             </div>
           </details>
         </div>
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+          Welcome pack{" "}
+          <span className="text-sm font-normal text-zinc-500">({property.welcomeItems.length})</span>
+          <InfoTooltip text="What gets set out for each guest here, separate from stock. Cleaners tick off what they have put out on every visit, and can add to or take from the list. Their changes show in Activity." />
+        </h2>
+        <WelcomePackEditor
+          grid
+          items={property.welcomeItems}
+          add={addWelcomeItem.bind(null, property.id)}
+          remove={removeWelcomeItem.bind(null, property.id)}
+        />
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">

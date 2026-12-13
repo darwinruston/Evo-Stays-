@@ -4,6 +4,7 @@ import { bandFromDb } from "@/lib/stock";
 import { card } from "@/lib/ui";
 import { SafeImage } from "@/components/SafeImage";
 import { StockLevelIndicator } from "@/components/StockLevelIndicator";
+import { welcomeLabel } from "@/lib/welcomePack";
 
 type LogPhoto = { id: string; path: string; stage: "BEFORE" | "AFTER" };
 type LogStockUsage = {
@@ -14,6 +15,8 @@ type LogStockUsage = {
 
 type LogAnswer = { id: string; questionText: string; yes: boolean };
 
+type LogWelcomeItem = { id: string; name: string; quantity: number; putOut: boolean };
+
 type LogLike = {
   note: string | null;
   arrivedAt: Date | null;
@@ -23,6 +26,7 @@ type LogLike = {
   photos: LogPhoto[];
   stockUsage?: LogStockUsage[];
   answers?: LogAnswer[];
+  welcomeItems?: LogWelcomeItem[];
 };
 
 function PhotoGroup({ title, photos, alt }: { title: string; photos: LogPhoto[]; alt: string }) {
@@ -59,6 +63,25 @@ function StockUsageGroup({ usage }: { usage: LogStockUsage[] }) {
           <li key={u.id} className="flex items-center justify-between gap-4 py-2 text-sm">
             <span className="text-zinc-600">{u.stockItem.name}</span>
             <StockLevelIndicator band={bandFromDb(u.band)} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function WelcomeGroup({ items }: { items: LogWelcomeItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="flex max-w-sm flex-col gap-2">
+      <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase">Welcome pack</h3>
+      <ul className={card("divide-y divide-black/5 px-4 py-1")}>
+        {items.map((item) => (
+          <li key={item.id} className="flex items-center justify-between gap-4 py-2 text-sm">
+            <span className="min-w-0 text-zinc-600 [overflow-wrap:anywhere]">{welcomeLabel(item)}</span>
+            <span className={`shrink-0 font-medium ${item.putOut ? "text-zinc-900" : "text-amber-700"}`}>
+              {item.putOut ? "Put out" : "Not put out"}
+            </span>
           </li>
         ))}
       </ul>
@@ -107,6 +130,7 @@ export function CleanLogView({ log, alt }: { log: LogLike; alt: string }) {
 
       <PhotoGroup title="Before" photos={log.photos.filter((p) => p.stage === "BEFORE")} alt={alt} />
       <PhotoGroup title="After" photos={log.photos.filter((p) => p.stage === "AFTER")} alt={alt} />
+      {log.welcomeItems && <WelcomeGroup items={log.welcomeItems} />}
       {log.answers && <AnswersGroup answers={log.answers} />}
       {log.stockUsage && <StockUsageGroup usage={log.stockUsage} />}
     </div>

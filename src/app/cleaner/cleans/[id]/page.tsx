@@ -35,12 +35,17 @@ import {
   recordStockLevel,
   completeClean,
   reportIssue,
+  recordWelcomePack,
+  addMyWelcomeItem,
+  removeMyWelcomeItem,
 } from "../../actions";
 import { defaultArrivalTime, formatTimeOfDay } from "@/lib/arrival";
 import { SafeImage } from "@/components/SafeImage";
 import { getOrgModules } from "@/lib/modules";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { questionField } from "@/lib/propertyQuestions";
+import { welcomeField, welcomeLabel } from "@/lib/welcomePack";
+import { WelcomePackEditor } from "@/components/WelcomePackEditor";
 import { TeamSizeStepper } from "@/components/TeamSizeStepper";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
 
@@ -51,7 +56,6 @@ export const metadata = { title: "Clean" };
 // derived from what's been captured rather than stored on the Clean -- a
 // column would be a second source of truth that could disagree with the
 // photos (and now stock counts) themselves.
-const STEPS = ["Arrive", "Photos", "Stock", "Finish"] as const;
 
 // Photos sharing a gallery name are swiped through together when opened.
 function PhotoGrid({ paths, alt, gallery, caption }: { paths: string[]; alt: string; gallery: string; caption: string }) {
@@ -98,6 +102,42 @@ function PhotoUploadStep({
       <SubmitButton pendingLabel={pendingLabel} size="lg" fullWidth>
         {submitLabel}
       </SubmitButton>
+    </ActionForm>
+  );
+}
+
+// Ticking off what has been set out from the welcome pack.
+function WelcomeChecks({
+  action,
+  items,
+  records,
+  submitLabel,
+}: {
+  action: (formData: FormData) => Promise<ActionResult>;
+  items: { id: string; name: string; quantity: number }[];
+  records: { itemId: string | null; putOut: boolean }[];
+  submitLabel: string;
+}) {
+  // Keyed on what is saved, so the ticks follow it after a save.
+  const key = records.map((r) => `${r.itemId}:${r.putOut}`).join();
+  return (
+    <ActionForm key={key} action={action} className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2">
+        {items.map((item) => (
+          <li key={item.id}>
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-black/10 p-3 text-sm has-checked:border-teal-700 has-checked:bg-teal-50">
+              <input
+                type="checkbox"
+                name={welcomeField(item.id)}
+                defaultChecked={records.some((r) => r.itemId === item.id && r.putOut)}
+                className="h-5 w-5 shrink-0 accent-teal-700"
+              />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{welcomeLabel(item)}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <PendingButton className={`w-full ${button("primary", "lg")}`}>{submitLabel}</PendingButton>
     </ActionForm>
   );
 }
@@ -175,6 +215,7 @@ export default async function CleanerCleanPage({
           images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
           checklistItems: { orderBy: { createdAt: "asc" }, select: { room: true, text: true } },
           questions: { orderBy: { createdAt: "asc" }, select: { id: true, text: true } },
+          welcomeItems: { orderBy: { createdAt: "asc" }, select: { id: true, name: true, quantity: true } },
           // Anything already known to be wrong here and not yet fixed --
           // so the cleaner isn't surprised by it, and doesn't spend time
           // reporting the same broken shower a second time.
@@ -191,6 +232,7 @@ export default async function CleanerCleanPage({
           photos: true,
           stockUsage: { include: { stockItem: true } },
           answers: { orderBy: { createdAt: "asc" } },
+          welcomeItems: { orderBy: { createdAt: "asc" } },
         },
       },
     },
@@ -262,14 +304,23 @@ export default async function CleanerCleanPage({
       }
     : null;
 
-  const step =
+  // The welcome pack is its own step, only where the property has one.
+  const pack = clean.property.welcomeItems;
+  const packRecords = clean.log?.welcomeItems ?? [];
+  const packDone = pack.every((item) => packRecords.some((r) => r.itemId === item.id));
+  const packOut = pack.filter((item) => packRecords.some((r) => r.itemId === item.id && r.putOut)).length;
+
+  const stage =
     clean.status === "PENDING"
-      ? 0
+      ? "Arrive"
       : after.length === 0
-        ? 1
+        ? "Photos"
         : !stockDone
-          ? 2
-          : 3;
+          ? "Stock"
+          : !packDone
+            ? "Welcome"
+            : "Finish";
+  const steps = ["Arrive", "Photos", "Stock", ...(pack.length > 0 ? ["Welcome"] : []), "Finish"];
 
   const prep = cleanPrep(clean.property, clean.guestCount);
 
@@ -310,7 +361,7 @@ export default async function CleanerCleanPage({
         )}
       </div>
 
-      {clean.status === "IN_PROGRESS" && <StepProgress steps={STEPS} current={step} />}
+      {clean.status === "IN_PROGRESS" && <StepProgress steps={steps} current={steps.indexOf(stage)} />}
 
       {/* Before the sofa bed banner and everything else -- a deadline is the
           one fact that changes how the whole visit should be paced. */}
@@ -337,6 +388,16 @@ export default async function CleanerCleanPage({
             <section className="flex flex-col gap-2">
               <h2 className="text-sm font-medium text-zinc-500">Known issues ({knownIssues.length})</h2>
               <IssueList issues={knownIssues.map((i) => toIssueRow(i))} showSeverity={false} />
+            </section>
+          )}
+          {pack.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-medium text-zinc-500">Welcome pack to set out</h2>
+              <ul className={card("flex list-inside list-disc flex-col gap-1 p-4 text-sm")}>
+                {pack.map((item) => (
+                  <li key={item.id}>{welcomeLabel(item)}</li>
+                ))}
+              </ul>
             </section>
           )}
           {referencePhotos.length > 0 && (
@@ -382,7 +443,7 @@ export default async function CleanerCleanPage({
 
           {/* Step 2 -- do the work, then the after shots. Before photos are only
               for a place found in a bad state, so they sit folded away. */}
-          {step === 1 && (
+          {stage === "Photos" && (
             <>
               {before.length === 0 && (
                 <DetailsCard summary="Found it in a bad state? Add before photos">
@@ -399,7 +460,11 @@ export default async function CleanerCleanPage({
               <PhotoUploadStep
                 action={uploadCleanPhotos.bind(null, clean.id, "AFTER")}
                 heading="After photos"
-                hint="Once the turnover is done, photograph the finished result."
+                hint={
+                  pack.length > 0
+                    ? "Once the turnover is done and the welcome pack is set out, photograph the finished result."
+                    : "Once the turnover is done, photograph the finished result."
+                }
                 submitLabel="Save after photos"
                 pendingLabel="Saving…"
               />
@@ -415,7 +480,7 @@ export default async function CleanerCleanPage({
           {/* Step 3 -- what's on the shelf, one item at a time. Only reached
               when the property actually has items configured; otherwise the
               step is skipped entirely. */}
-          {step === 2 && currentStockStep && (
+          {stage === "Stock" && currentStockStep && (
             <StockLevelStep
               key={currentStockStep.level.stockItemId}
               action={recordStockLevel.bind(null, clean.id, currentStockStep.level.stockItemId)}
@@ -431,9 +496,46 @@ export default async function CleanerCleanPage({
             />
           )}
 
-          {/* Step 4 -- write it up and leave. */}
-          {step === 3 && (
+          {/* Step 4 -- the welcome pack, where the property has one. */}
+          {stage === "Welcome" && (
             <>
+              <section className={card("flex flex-col gap-3 p-4")}>
+                <div>
+                  <h2 className="text-sm font-medium">Welcome pack</h2>
+                  <p className="mt-1 text-sm text-zinc-600">
+                    Tick what you have put out. Leave anything you couldn&apos;t unticked, and the office will see it.
+                  </p>
+                </div>
+                <WelcomeChecks
+                  action={recordWelcomePack.bind(null, clean.id)}
+                  items={pack}
+                  records={packRecords}
+                  submitLabel="Save welcome pack"
+                />
+              </section>
+              <DetailsCard summary="Change what's in this pack">
+                <WelcomePackEditor
+                  items={pack}
+                  add={addMyWelcomeItem.bind(null, clean.property.id)}
+                  remove={removeMyWelcomeItem.bind(null, clean.property.id)}
+                />
+              </DetailsCard>
+            </>
+          )}
+
+          {/* Last step -- write it up and leave. */}
+          {stage === "Finish" && (
+            <>
+              {pack.length > 0 && (
+                <DetailsCard summary={`Welcome pack: ${packOut} of ${pack.length} put out`}>
+                  <WelcomeChecks
+                    action={recordWelcomePack.bind(null, clean.id)}
+                    items={pack}
+                    records={packRecords}
+                    submitLabel="Save changes"
+                  />
+                </DetailsCard>
+              )}
               <ActionForm
                 action={completeClean.bind(null, clean.id)}
                 className={card("flex flex-col gap-3 p-4")}

@@ -4,7 +4,7 @@ import { stockSuits } from "@/lib/dishwasherStock";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma, type ScopedPrismaClient } from "@/lib/prisma";
-import { requireCleaner } from "@/lib/authz";
+import { cleanerCanSeeProperty, requireCleaner } from "@/lib/authz";
 import { assertModule, getOrgModules } from "@/lib/modules";
 import { linenNoticesFor } from "@/lib/linenNotify";
 import { cleanerUnavailableNotices, notify, staffUserIds } from "@/lib/notify";
@@ -17,6 +17,8 @@ import { parseTeamSize, TEAM_SIZE_MAX } from "@/lib/teamSize";
 import { logAudit } from "@/lib/audit";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { questionField } from "@/lib/propertyQuestions";
+import { welcomeField } from "@/lib/welcomePack";
+import { addWelcomeItemRecord, removeWelcomeItemRecord } from "@/lib/welcomePackRecords";
 import type { ActionResult } from "@/lib/actionResult";
 import type { LaundryLoadFormState } from "@/components/LaundryLoadWizard";
 import {
@@ -276,6 +278,65 @@ export async function recordStockLevel(cleanId: string, stockItemId: string, for
   revalidatePath(`/admin/properties/${clean.propertyId}`);
 }
 
+// What of the welcome pack was put out on this visit. Saving again replaces what
+// was saved before, so a mistake can be put right until check-out.
+export async function recordWelcomePack(cleanId: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireCleaner();
+  const clean = await ownClean(db, cleanId, session.user.id);
+  if (!clean) return { error: NOT_YOURS };
+
+  if (clean.status !== "IN_PROGRESS" || !clean.log) {
+    return { error: "Check in before recording the welcome pack." };
+  }
+
+  const items = await db.propertyWelcomeItem.findMany({
+    where: { propertyId: clean.propertyId },
+    orderBy: { createdAt: "asc" },
+  });
+  if (items.length === 0) return { error: "This property has no welcome pack now. Refresh the page." };
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.current_organization_id', ${session.user.organizationId}, TRUE)`;
+    await tx.cleanWelcomeItem.deleteMany({ where: { logId: clean.log!.id } });
+    await tx.cleanWelcomeItem.createMany({
+      data: items.map((item) => ({
+        organizationId: session.user.organizationId,
+        logId: clean.log!.id,
+        itemId: item.id,
+        name: item.name,
+        quantity: item.quantity,
+        putOut: formData.get(welcomeField(item.id)) === "on",
+      })),
+    });
+  });
+
+  revalidatePath(`/cleaner/cleans/${cleanId}`);
+  revalidatePath(`/admin/cleans/${cleanId}`);
+}
+
+// A cleaner changing what is in the pack, at a property they are sent to.
+export async function addMyWelcomeItem(propertyId: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireCleaner();
+  if (!(await cleanerCanSeeProperty(db, session.user.id, propertyId))) {
+    return { error: "You aren't booked at that property." };
+  }
+  const who = { organizationId: session.user.organizationId, actorId: session.user.id, propertyId };
+  const result = await addWelcomeItemRecord(db, who, formData);
+  if (result) return result;
+
+  revalidatePath("/cleaner", "layout");
+  revalidatePath(`/admin/properties/${propertyId}`);
+}
+
+export async function removeMyWelcomeItem(propertyId: string, itemId: string) {
+  const { session, db } = await requireCleaner();
+  if (!(await cleanerCanSeeProperty(db, session.user.id, propertyId))) return;
+  await removeWelcomeItemRecord(db, { organizationId: session.user.organizationId, actorId: session.user.id, propertyId }, itemId);
+
+  revalidatePath("/cleaner", "layout");
+  revalidatePath(`/admin/properties/${propertyId}`);
+}
+
 export async function completeClean(cleanId: string, formData: FormData): Promise<ActionResult> {
   const { session, db } = await requireCleaner();
   const clean = await ownClean(db, cleanId, session.user.id);
@@ -295,6 +356,15 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
   const recorded = new Set(clean.log.stockUsage.map((u) => u.stockItemId));
   if (itemIds.some((id) => !recorded.has(id))) {
     return { error: "Stock counts are needed before checking out." };
+  }
+
+  // Where there is a welcome pack, every item needs to have been ticked or left.
+  const [pack, packRecorded] = await Promise.all([
+    db.propertyWelcomeItem.findMany({ where: { propertyId: clean.propertyId }, select: { id: true } }),
+    db.cleanWelcomeItem.findMany({ where: { logId: clean.log.id }, select: { itemId: true } }),
+  ]);
+  if (pack.some((item) => !packRecorded.some((r) => r.itemId === item.id))) {
+    return { error: "Save what you put out from the welcome pack before checking out." };
   }
 
   // This property's own questions: the manager chose to ask them, so each one

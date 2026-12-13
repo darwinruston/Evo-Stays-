@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requireCleaner, cleanerPropertyWhere } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";
 import { PropertyDetails } from "@/components/PropertyDetails";
+import { WelcomePackEditor } from "@/components/WelcomePackEditor";
+import { addMyWelcomeItem, removeMyWelcomeItem } from "../../actions";
 import { card } from "@/lib/ui";
 
 export const metadata = { title: "Property" };
@@ -17,7 +19,10 @@ export default async function CleanerPropertyPage({ params }: { params: Promise<
   // access notes carry key safe and alarm codes.
   const property = await db.property.findFirst({
     where: { id, ...cleanerPropertyWhere(session.user.id) },
-    include: { images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] } },
+    include: {
+      images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
+      welcomeItems: { orderBy: { createdAt: "asc" } },
+    },
   });
   if (!property) notFound();
 
@@ -33,6 +38,15 @@ export default async function CleanerPropertyPage({ params }: { params: Promise<
       </div>
 
       <PropertyDetails property={property} showAmenities />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-medium text-zinc-500">Welcome pack</h2>
+        <WelcomePackEditor
+          items={property.welcomeItems}
+          add={addMyWelcomeItem.bind(null, property.id)}
+          remove={removeMyWelcomeItem.bind(null, property.id)}
+        />
+      </section>
 
       {property.images.length > 0 && (
         <section className="flex flex-col gap-3">
