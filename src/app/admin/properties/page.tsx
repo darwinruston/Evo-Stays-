@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";
 import { PropertyCover } from "@/components/PropertyCover";
-import { button, card, inputCompact, cardGrid } from "@/lib/ui";
+import { button, card, inputCompact } from "@/lib/ui";
 import { KEY_AMENITIES, hasAmenity } from "@/lib/amenities";
 import { getAreaView } from "@/lib/areas";
 
@@ -72,7 +72,7 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
       {properties.length === 0 ? (
         <p className="text-sm text-zinc-600">{wanted ? "No property is recorded as having that." : "No properties yet."}</p>
       ) : (
-        <ul className={cardGrid}>
+        <ul className="flex flex-col gap-2">
           {properties.map((p) => (
             <li key={p.id}>
               <Link

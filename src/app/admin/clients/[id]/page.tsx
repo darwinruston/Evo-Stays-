@@ -128,7 +128,7 @@ export default async function ClientDetailPage({
         {client.properties.length === 0 ? (
           <p className="text-sm text-zinc-600">No properties yet.</p>
         ) : (
-          <ul className={cardGrid}>
+          <ul className="flex flex-col gap-2">
             {client.properties.map((p) => (
               <li key={p.id}>
                 <Link
