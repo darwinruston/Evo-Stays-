@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CleanStatus } from "@prisma/client";
 import { CLEAN_STATUS_LABELS, CLEAN_STATUS_TONES, isCleanFinished } from "@/lib/cleans";
 import { calendarDayKey, formatScheduledForWithDay, groupCleansByTime } from "@/lib/schedule";
-import { badge, card } from "@/lib/ui";
+import { badge, button, card } from "@/lib/ui";
 import { CleanPrepSummary } from "@/components/CleanPrepSummary";
 import type { CleanPrep } from "@/lib/cleanPrep";
 import { turnoverLabel, turnoverPriority, type Turnover } from "@/lib/turnover";
@@ -102,6 +102,7 @@ export function CleanList({
   cleans,
   empty,
   flat,
+  clearOverdueHref,
 }: {
   cleans: CleanRow[];
   empty: string;
@@ -111,6 +112,8 @@ export function CleanList({
   // burying most of the results behind a collapsed "Past" disclosure would
   // work against the filter rather than for it.
   flat?: boolean;
+  // For the office: where to go to clear the overdue ones.
+  clearOverdueHref?: string;
 }) {
   if (cleans.length === 0) {
     return <p className="text-sm text-zinc-600">{empty}</p>;
@@ -140,6 +143,11 @@ export function CleanList({
                 <span>
                   Overdue <span className="font-normal text-zinc-500">({rows.length})</span>
                 </span>
+                {clearOverdueHref && (
+                  <Link href={clearOverdueHref} className={`ml-auto ${button("secondary", "sm")}`}>
+                    Clear
+                  </Link>
+                )}
                 <svg
                   viewBox="0 0 20 20"
                   fill="none"

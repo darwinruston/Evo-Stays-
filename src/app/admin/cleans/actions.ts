@@ -17,6 +17,7 @@ import { notify, newCleanNotices, cleanEditNotices, cleanCancelledNotice } from 
 import { turnoverFor, isAtRisk, atRiskNotices } from "@/lib/turnover";
 import { parseTeamSize, TEAM_SIZE_MAX } from "@/lib/teamSize";
 import { keepStayOnClean, removeStayOnClean, restoreStayOnClean } from "@/lib/stayOn";
+import { isOverdue } from "@/lib/overdue";
 
 function str(formData: FormData, key: string): string | null {
   const raw = formData.get(key);
@@ -360,4 +361,43 @@ export async function setCleanTeamSize(cleanId: string, formData: FormData): Pro
 
   revalidatePath(`/admin/cleans/${cleanId}`);
   revalidatePath(`/cleaner/cleans/${cleanId}`);
+}
+
+// Tidying away cleans whose day has gone: either they were done and nobody
+// recorded it, or they never happened. No one is notified about something in
+// the past. Only overdue cleans can be cleared, whatever ids are sent.
+export async function clearOverdueCleans(formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+  const outcome = str(formData, "outcome");
+  if (outcome !== "done" && outcome !== "cancelled") return { error: "Say whether they were done." };
+  const ids = formData.getAll("cleanId").map(String);
+  if (ids.length === 0) return { error: "Tick at least one clean." };
+
+  const found = await db.clean.findMany({
+    where: { id: { in: ids }, status: { in: ["PENDING", "IN_PROGRESS"] } },
+    select: { id: true, status: true, scheduledFor: true, stayOn: true },
+  });
+  const overdue = found.filter(isOverdue);
+  const status = outcome === "done" ? "COMPLETED" : "CANCELLED";
+
+  for (const clean of overdue) {
+    await db.clean.update({
+      where: { id: clean.id },
+      data: {
+        status,
+        // This answers the "same guest staying on?" question too.
+        ...(clean.stayOn === "ASK" ? { stayOn: outcome === "done" ? ("KEPT" as const) : ("REMOVED" as const) } : {}),
+      },
+    });
+    await logAudit(db, {
+      actorId: session.user.id,
+      entityType: "Clean",
+      entityId: clean.id,
+      summary: `Status changed from ${CLEAN_STATUS_LABELS[clean.status]} to ${CLEAN_STATUS_LABELS[status]}, clearing an overdue clean`,
+    });
+  }
+
+  revalidatePath("/admin", "layout");
+  revalidatePath("/cleaner", "layout");
+  redirect(`/admin/cleans/overdue?cleared=${overdue.length}&as=${outcome}`);
 }

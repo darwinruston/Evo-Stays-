@@ -118,6 +118,7 @@ export default async function CleansPage({
         cleans={rows}
         empty={hasFilters ? "No cleans match these filters." : "No cleans scheduled yet."}
         flat={hasFilters}
+        clearOverdueHref="/admin/cleans/overdue"
       />
     </div>
   );
