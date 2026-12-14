@@ -49,6 +49,12 @@ function CleanRows({ rows }: { rows: CleanRow[] }) {
       {rows.map((c) => {
         const label =
           c.turnover && c.scheduledFor && !c.stayOnQuestion ? turnoverLabel(c.turnover, c.scheduledFor) : null;
+        // Asking the cleaner for a time is too long to sit beside the name on a
+        // phone, so there it goes underneath the details.
+        const askForTime = c.arrival?.startsWith("Please ") ?? false;
+        const arrivalBadge = c.arrival && (
+          <span className={badge(c.arrival.startsWith("Arriving ") ? "success" : "warning")}>{c.arrival}</span>
+        );
         return (
           <li key={c.id}>
             <Link
@@ -75,14 +81,13 @@ function CleanRows({ rows }: { rows: CleanRow[] }) {
                   ) : (
                     <p className="mt-0.5 text-xs text-zinc-500">{label.text}</p>
                   ))}
+                {askForTime && <p className="mt-1.5 sm:hidden">{arrivalBadge}</p>}
               </div>
               {/* The arrival time sits with the status, apart from the warnings
                   about the day: underneath it on a phone, beside it on anything
                   wider. */}
               <div className="flex shrink-0 flex-col-reverse items-end gap-1.5 sm:flex-row sm:items-center">
-                {c.arrival && (
-                  <span className={badge(c.arrival.startsWith("Arriving ") ? "success" : "warning")}>{c.arrival}</span>
-                )}
+                <span className={askForTime ? "hidden sm:block" : "contents"}>{arrivalBadge}</span>
                 <span className={badge(CLEAN_STATUS_TONES[c.status])}>{CLEAN_STATUS_LABELS[c.status]}</span>
               </div>
             </Link>
