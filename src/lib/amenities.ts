@@ -74,6 +74,24 @@ export function knownNoDishwasher(property: PropertyAmenities): boolean {
   return amenitiesKnown(property) && !hasAmenity(property, KEY_AMENITIES[0]);
 }
 
+// The same for a form that only asked about some of them: corrections to the
+// others are left as they were.
+export function correctionsForSome(
+  property: Pick<PropertyAmenities, "amenities" | "amenityAdded" | "amenityRemoved">,
+  asked: Set<string>,
+  ticked: Set<string>,
+) {
+  const answered = correctionsFrom(property.amenities, ticked);
+  const merge = (before: string[], now: string[]) => [
+    ...before.filter((id) => !asked.has(id)),
+    ...now.filter((id) => asked.has(id)),
+  ];
+  return {
+    amenityAdded: merge(property.amenityAdded, answered.amenityAdded),
+    amenityRemoved: merge(property.amenityRemoved, answered.amenityRemoved),
+  };
+}
+
 // Turns the ticked boxes into corrections: only where they differ from what the
 // listing says, so a later change to the listing still comes through for the
 // ones staff agreed with.

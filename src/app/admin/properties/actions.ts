@@ -2,12 +2,13 @@
 
 import { ACCESS_CODE_LABELS, ACCESS_CODE_MAX } from "@/lib/accessOptions";
 import { photoProblem } from "@/lib/imageTypes";
-import { stockCanBeAdded, stockNeedsLabel } from "@/lib/stockNeeds";
+import { stockCanBeAdded, stockNeeds, stockNeedsLabel } from "@/lib/stockNeeds";
+import { afterStockSetupPath, stockSetupPath } from "@/lib/stockSetup";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma, PropertyManagement, PropertyType } from "@prisma/client";
 import { prisma, type ScopedPrismaClient } from "@/lib/prisma";
-import { correctionsFrom } from "@/lib/amenities";
+import { correctionsForSome, correctionsFrom } from "@/lib/amenities";
 import { syncAmenities } from "@/lib/pms/sync";
 import { areaName, followRenamedAreas, listAreas } from "@/lib/areas";
 import { requireStaff } from "@/lib/authz";
@@ -172,7 +173,7 @@ export async function createProperty(formData: FormData): Promise<ActionResult> 
 
   // The layout too: a new area adds a button to the bar.
   revalidatePath("/admin", "layout");
-  redirect(`/admin/properties/${property.id}`);
+  redirect((await stockSetupPath(db, session.user.organizationId, [property.id])) ?? `/admin/properties/${property.id}`);
 }
 
 // Only touched when the form actually offered the choice (it's left out when
@@ -430,6 +431,60 @@ export async function addAllPropertyStock(propertyId: string, formData: FormData
 
   revalidatePath(`/admin/properties/${propertyId}`);
   revalidatePath("/admin/stock");
+}
+
+// "Yes" to adding the relevant stock items to newly added or imported
+// properties. The boxes ticked there are kept as the property's amenities too.
+export async function addStockToNewProperties(formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+  await assertModule(session.user.organizationId, "stock");
+
+  const band = formData.get("band");
+  if (typeof band !== "string" || !isStockLevelBand(band)) return { error: "Pick a level." };
+  const chosen = new Set(formData.getAll("propertyId").map(String));
+  if (chosen.size === 0) return { error: "Tick at least one property, or choose Not now." };
+
+  const [shown, items] = await Promise.all([
+    db.property.findMany({
+      where: { id: { in: formData.getAll("shownId").map(String) } },
+      include: { stockLevels: { select: { stockItemId: true } } },
+    }),
+    db.stockItem.findMany({ where: { active: true }, select: { id: true, name: true } }),
+  ]);
+
+  let changed = 0;
+  for (const property of shown.filter((p) => chosen.has(p.id))) {
+    const have = new Set(property.stockLevels.map((l) => l.stockItemId));
+    const missing = items.filter((i) => !have.has(i.id));
+    // Only what this property was asked about, so nothing else is answered for it.
+    const asked = new Set(missing.flatMap((i) => stockNeeds(i.name).map((a) => a.id)));
+    const corrections = correctionsForSome(property, asked, new Set(formData.getAll(`amenity-${property.id}`).map(String)));
+    await db.property.update({ where: { id: property.id }, data: corrections });
+
+    const wanted = missing.filter((i) => stockCanBeAdded(i.name, { ...property, ...corrections }));
+    if (wanted.length === 0) continue;
+    await db.propertyStockLevel.createMany({
+      data: wanted.map((i) => ({
+        organizationId: session.user.organizationId,
+        propertyId: property.id,
+        stockItemId: i.id,
+        band: bandToDb(band),
+      })),
+      skipDuplicates: true,
+    });
+    await logAudit(db, {
+      actorId: session.user.id,
+      entityType: "Property",
+      entityId: property.id,
+      summary: `Added ${wanted.length} stock ${wanted.length === 1 ? "item" : "items"} to ${propertyDisplayName(property)}`,
+    });
+    changed += 1;
+  }
+
+  revalidatePath("/admin/properties", "layout");
+  revalidatePath("/admin/stock");
+  revalidatePath("/admin/stock-items");
+  redirect(afterStockSetupPath(shown, changed));
 }
 
 // Sets the level directly -- for a delivery that arrived outside a clean, or

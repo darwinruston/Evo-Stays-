@@ -13,6 +13,7 @@ import { logAudit } from "@/lib/audit";
 import { getPmsAdapter } from "@/lib/pms/registry";
 import { decryptPmsCredentials } from "@/lib/pms/credentials";
 import { syncPmsListing } from "@/lib/pms/sync";
+import { stockSetupPath } from "@/lib/stockSetup";
 import type { PmsCredentials, PmsListing } from "@/lib/pms/types";
 
 // Trims and turns blank strings into null, so an untouched optional input
@@ -217,6 +218,7 @@ export async function importPmsListings(clientId: string, formData: FormData): P
   const listings = (listingsJson ? JSON.parse(listingsJson) : []) as PmsListing[];
   const toImport = listings.filter((listing) => selectedIds.has(listing.externalId));
 
+  const imported: string[] = [];
   for (const listing of toImport) {
     let property;
     try {
@@ -243,6 +245,7 @@ export async function importPmsListings(clientId: string, formData: FormData): P
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") continue;
       throw err;
     }
+    imported.push(property.id);
 
     await logAudit(db, {
       actorId: session.user.id,
@@ -279,7 +282,7 @@ export async function importPmsListings(clientId: string, formData: FormData): P
 
   revalidatePath(`/admin/clients/${clientId}`);
   revalidatePath("/admin/properties");
-  redirect(`/admin/clients/${clientId}`);
+  redirect((await stockSetupPath(db, session.user.organizationId, imported)) ?? `/admin/clients/${clientId}`);
 }
 
 export async function deleteClient(id: string) {

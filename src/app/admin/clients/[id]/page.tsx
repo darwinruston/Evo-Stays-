@@ -15,9 +15,17 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: client?.name ?? "Client" };
 }
 
-export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ClientDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ stocked?: string }>;
+}) {
   const { db } = await requireStaff();
   const { id } = await params;
+  // Set after stock was added to newly imported properties.
+  const stocked = Number((await searchParams).stocked) || 0;
 
   const client = await db.client.findUnique({
     where: { id },
@@ -47,6 +55,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         <Link href="/admin/clients" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Clients
         </Link>
+        {stocked > 0 && (
+          <p role="status" className={card("mt-3 border-l-4 border-teal-600 p-4 text-sm text-zinc-700")}>
+            Stock items added to {stocked} {stocked === 1 ? "property" : "properties"}.
+          </p>
+        )}
         <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <Avatar name={client.name} photoPath={client.photoPath} size={56} />
