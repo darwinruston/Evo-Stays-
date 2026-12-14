@@ -120,8 +120,7 @@ try {
         const style = document.createElement("style");
         style.textContent = "nextjs-portal{display:none!important}";
         document.head.appendChild(style);
-        const banner = [...document.querySelectorAll("h2, h3, p")].find((e) => e.textContent.trim() === "Get the most out of Evo Stays");
-        banner?.closest("[class*=rounded]")?.remove();
+        document.querySelector("[data-alerts-prompt]")?.remove();
         ${scrollTo ? `const h = [...document.querySelectorAll("h2")].find((e) => e.textContent.trim().startsWith(${JSON.stringify(scrollTo)})); if (h) window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 74);` : ""}
       })()`);
       await sleep(800);

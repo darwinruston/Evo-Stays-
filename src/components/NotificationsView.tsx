@@ -69,6 +69,9 @@ export async function NotificationsView({
         )}
       </div>
 
+      {/* First, so it isn't lost under a long list. */}
+      <PushToggle publicKey={vapidPublicKey()} />
+
       {shown && unreadIn && (
         <nav aria-label="Kinds of notification" className="border-b border-black/10">
           <ul className="-mb-px flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -131,8 +134,6 @@ export async function NotificationsView({
           ))}
         </ul>
       )}
-
-      <PushToggle publicKey={vapidPublicKey()} />
 
       <section className={card("flex flex-col gap-2 p-4")}>
         <h2 className="text-sm font-medium">Email</h2>

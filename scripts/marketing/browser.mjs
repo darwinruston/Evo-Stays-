@@ -75,8 +75,7 @@ export async function launch(port = 9333) {
         style.textContent = "nextjs-portal{display:none!important} html{scroll-behavior:auto!important}";
         document.head.appendChild(style);
       }
-      const banner = [...document.querySelectorAll("h2, h3, p")].find((e) => e.textContent.trim() === "Get the most out of Evo Stays");
-      banner?.closest("[class*=rounded]")?.remove();
+      document.querySelector("[data-alerts-prompt]")?.remove();
     })()`);
 
   let view = { width: 1000, height: 800, mobile: false, scale: 1 };
@@ -108,6 +107,8 @@ export async function launch(port = 9333) {
   const signIn = async (email, password) => {
     await send("Network.clearBrowserCookies");
     await open("/login", 1500);
+    // Already answered, as far as the "allow notifications" pop-up is concerned.
+    await run(`localStorage.setItem("evo-alerts-asked", "1")`);
     await run(`(() => {
       const set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); };
       set(document.querySelector("input[type=email]"), ${JSON.stringify(email)});

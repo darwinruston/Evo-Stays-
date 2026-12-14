@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireLinen } from "@/lib/authz";
 import { unreadNotificationCount } from "@/lib/notificationViews";
 import { vapidPublicKey } from "@/lib/push";
-import { DeviceSetupBanner } from "@/components/DeviceSetupBanner";
+import { AlertsPrompt } from "@/components/AlertsPrompt";
 import { Avatar } from "@/components/Avatar";
 import { BellIcon } from "@/components/Icons";
 import { EvoTick } from "@/components/EvoTick";
@@ -54,11 +54,9 @@ export default async function LinenLayout({ children }: { children: React.ReactN
         </nav>
       </header>
       <main className="mx-auto max-w-md px-4 pt-6 pb-[calc(3rem+env(safe-area-inset-bottom))]">
-        <div className="mb-4 empty:hidden">
-          <DeviceSetupBanner publicKey={vapidPublicKey()} />
-        </div>
         {children}
       </main>
+      {!session.user.impersonatedBy && <AlertsPrompt publicKey={vapidPublicKey()} />}
       {me && !me.tourSeenAt && !session.user.impersonatedBy && (
         <WelcomeTour organizationId={session.user.organizationId} role="LINEN" autoOpen />
       )}

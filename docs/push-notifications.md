@@ -40,12 +40,13 @@ app is deployed at, or a private HTTPS link made with Tailscale
 
 ## How people turn it on
 
-- **Android (Chrome):** a card at the top of the cleaner and linen screens
-  offers "Add to home screen" and "Turn on alerts". Alerts can also be switched
-  on, off and tested from the Alerts page.
+- **Everyone, the first time on each device:** a pop-up asks "Allow
+  notifications?", on the office, cleaner and linen screens. It waits behind the
+  welcome tour. Alerts can also be switched on, off and tested at the top of the
+  Alerts page.
 - **iPhone (iOS 16.4 or later):** Safari must first add the app to the home
   screen (Share, then Add to Home Screen) and it must be opened from that icon.
-  Only then will iOS allow alerts. The card explains this.
+  Only then will iOS allow alerts. The pop-up explains this.
 - Each phone or browser is switched on separately and can be switched off from
   the Alerts page.
 
