@@ -34,8 +34,9 @@ export type CleanRow = {
   // (see sameDayCounts in src/lib/cleans.ts) -- staff-facing, so a double
   // booking is seen before anyone's told to do two places at once.
   clash?: string | null;
-  // "Arriving 10:30" or "Arrival not confirmed" for a clean still to be done
-  // (see arrivalLabel in src/lib/arrival.ts).
+  // For a clean still to be done: "Arriving 10:30", or that the time still needs
+  // confirming (worded for whoever is reading, see arrivalLabel in
+  // src/lib/arrival.ts).
   arrival?: string | null;
   // Waiting for the office to say whether a guest is staying on (see
   // src/lib/stayOn.ts).
@@ -80,7 +81,7 @@ function CleanRows({ rows }: { rows: CleanRow[] }) {
                   wider. */}
               <div className="flex shrink-0 flex-col-reverse items-end gap-1.5 sm:flex-row sm:items-center">
                 {c.arrival && (
-                  <span className={badge(c.arrival === "Arrival not confirmed" ? "warning" : "success")}>{c.arrival}</span>
+                  <span className={badge(c.arrival.startsWith("Arriving ") ? "success" : "warning")}>{c.arrival}</span>
                 )}
                 <span className={badge(CLEAN_STATUS_TONES[c.status])}>{CLEAN_STATUS_LABELS[c.status]}</span>
               </div>

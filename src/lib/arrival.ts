@@ -49,14 +49,16 @@ export function arrivalLabel(clean: {
   scheduledFor: Date | null;
   plannedArrivalAt: Date | null;
   stayOn?: string;
-}, now = new Date()): string | null {
+}, { forCleaner = false, now = new Date() } = {}): string | null {
   if (clean.status !== "PENDING" || !clean.assignedToId || !clean.scheduledFor || clean.stayOn === "ASK") return null;
   // A date that's already gone has nothing left to confirm.
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (clean.scheduledFor < startOfToday) return null;
   return clean.plannedArrivalAt
     ? `Arriving ${formatTimeOfDay(clean.plannedArrivalAt)}`
-    : "Arrival not confirmed";
+    : forCleaner
+      ? "Please confirm arrival time"
+      : "Arrival not confirmed";
 }
 
 // What to clear on a clean whenever it's moved or handed to someone else: a

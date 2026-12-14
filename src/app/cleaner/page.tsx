@@ -51,7 +51,7 @@ export default async function CleanerHomePage() {
     scheduledFor: c.scheduledFor,
     prep: isCleanFinished(c.status) ? null : cleanPrep(c.property, c.guestCount),
     turnover: turnovers.get(c.id) ?? null,
-    arrival: arrivalLabel(c),
+    arrival: arrivalLabel(c, { forCleaner: true }),
   }));
 
   // Only worth a query when a horizon is actually set -- tells the cleaner
