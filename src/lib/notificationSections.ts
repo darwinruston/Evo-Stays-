@@ -22,6 +22,7 @@ const SECTION_OF: Record<NotificationKind, NotificationSection> = {
   ARRIVAL_UNCONFIRMED: "cleans",
   LINEN_SCHEDULE_CHANGED: "cleans",
   STAY_ON_CHECK: "cleans",
+  ALERTS_REMINDER: "cleans",
   TASK_ASSIGNED: "tasks",
   TASK_COMPLETED: "tasks",
   TASK_COMMENTED: "tasks",

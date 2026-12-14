@@ -366,6 +366,9 @@ enum NotificationKind {
   // To the people a task is with: it is due tomorrow or today, or has gone
   // past its due date (see src/lib/taskReminders.ts).
   TASK_DUE
+  // To a cleaner: the office checking their phone alerts are on. The
+  // allow-notifications pop-up asks again after one.
+  ALERTS_REMINDER
 }
 
 // One thing a specific person should know about, shown in their in-app

@@ -6,6 +6,9 @@ import bcrypt from "bcryptjs";
 import type { Role } from "@prisma/client";
 import type { ScopedPrismaClient } from "@/lib/prisma";
 import { requireAdmin, requireStaff } from "@/lib/authz";
+import { redirect } from "next/navigation";
+import { notify } from "@/lib/notify";
+import { pushConfigured } from "@/lib/push";
 import { logAudit } from "@/lib/audit";
 import { cancelInviteLinks, createInviteLink, unusablePasswordHash, type InviteResult } from "@/lib/invites";
 import { SYSTEM_USER_ID_PREFIX, isSystemSyncUserId } from "@/lib/systemUser";
@@ -217,4 +220,40 @@ export async function deleteStaff(id: string): Promise<ActionResult> {
   });
 
   revalidatePath("/admin/team");
+}
+
+// Sends every cleaner an "are your notifications on?" notice. It arrives on the
+// phone of anyone who has them on, which shows them it works. Everyone else
+// gets it under the bell (and by email), and the pop-up asks them again.
+export async function checkCleanerAlerts(): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+  if (!pushConfigured()) return { error: "Alerts aren't set up on this server yet." };
+
+  const cleaners = await db.user.findMany({
+    where: { role: "CLEANER", invitePending: false },
+    select: { id: true },
+  });
+  if (cleaners.length === 0) return { error: "No cleaners have joined yet." };
+  const ids = cleaners.map((c) => c.id);
+
+  // Only the latest one stays on their list.
+  await db.notification.deleteMany({ where: { userId: { in: ids }, kind: "ALERTS_REMINDER" } });
+  await notify(
+    db,
+    ids.map((userId) => ({
+      userId,
+      kind: "ALERTS_REMINDER" as const,
+      title: "Are your notifications on?",
+      body: "If this popped up on your phone, you're all set. If not, open it and turn on alerts at the top.",
+      href: "/cleaner/notifications",
+    })),
+  );
+  await logAudit(db, {
+    actorId: session.user.id,
+    entityType: "Staff",
+    entityId: session.user.id,
+    summary: `Sent an alerts check to ${ids.length} ${ids.length === 1 ? "cleaner" : "cleaners"}`,
+  });
+
+  redirect(`/admin/team?alertsChecked=${ids.length}`);
 }

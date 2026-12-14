@@ -9,21 +9,23 @@ import { button, card } from "@/lib/ui";
 // spelled out instead.
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
-// Set once someone has answered on this device, either way. The screenshot
-// scripts set it too (scripts/marketing).
+// Set once someone has answered on this device, either way. It holds the latest
+// office reminder they had seen by then, so a newer one asks again. The
+// screenshot scripts set it too (scripts/marketing).
 const ASKED_KEY = "evo-alerts-asked";
 
-function asked(): boolean {
+function answeredAt(): number | null {
   try {
-    return localStorage.getItem(ASKED_KEY) === "1";
+    const stored = localStorage.getItem(ASKED_KEY);
+    return stored === null ? null : Number(stored) || 0;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function remember() {
+function remember(remindedAt: number) {
   try {
-    localStorage.setItem(ASKED_KEY, "1");
+    localStorage.setItem(ASKED_KEY, String(remindedAt || 1));
   } catch {
     // They'll simply be asked again next time.
   }
@@ -33,7 +35,14 @@ function remember() {
 // allow notifications? The phone's own permission box only opens from a tap,
 // so this is what gets that tap. On an iPhone that isn't on the home screen,
 // where notifications can't be allowed yet, it says how to get there.
-export function AlertsPrompt({ publicKey }: { publicKey: string | null }) {
+export function AlertsPrompt({
+  publicKey,
+  // When the office last asked this person to check their alerts, if ever.
+  remindedAt = 0,
+}: {
+  publicKey: string | null;
+  remindedAt?: number;
+}) {
   const [show, setShow] = useState<"ask" | "install-first" | null>(null);
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -48,12 +57,17 @@ export function AlertsPrompt({ publicKey }: { publicKey: string | null }) {
 
     let cancelled = false;
     (async () => {
-      if (!publicKey || asked()) return;
+      const answered = answeredAt();
+      const reminded = remindedAt > 0 && remindedAt > (answered ?? 0);
+      if (!publicKey || (answered !== null && !reminded)) return;
       if (isIos() && !isStandalone()) {
         if (!cancelled) setShow("install-first");
         return;
       }
-      if (!pushSupported() || Notification.permission !== "default") return;
+      // Someone who allowed them and then switched them off is left alone,
+      // unless the office has asked since.
+      if (!pushSupported() || Notification.permission === "denied") return;
+      if (Notification.permission === "granted" && !reminded) return;
       const sub = await Promise.race([
         currentSubscription(),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
@@ -65,10 +79,10 @@ export function AlertsPrompt({ publicKey }: { publicKey: string | null }) {
       cancelled = true;
       window.removeEventListener("beforeinstallprompt", onPrompt);
     };
-  }, [publicKey]);
+  }, [publicKey, remindedAt]);
 
   function close() {
-    remember();
+    remember(remindedAt);
     setShow(null);
   }
 
@@ -76,7 +90,7 @@ export function AlertsPrompt({ publicKey }: { publicKey: string | null }) {
     setMessage(null);
     startTransition(async () => {
       const outcome = await enablePush(publicKey!);
-      remember();
+      remember(remindedAt);
       setMessage(outcome.ok ? "Notifications are on for this device." : outcome.error);
     });
   }

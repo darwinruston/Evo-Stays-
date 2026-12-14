@@ -6,8 +6,11 @@ import { SYSTEM_USER_ID_PREFIX } from "@/lib/systemUser";
 import { Avatar } from "@/components/Avatar";
 import { AddTeamMemberForm } from "@/components/AddTeamMemberForm";
 import { StaffRow } from "@/components/StaffRow";
-import { badge, card } from "@/lib/ui";
-import { createTeamMember, updateStaff, deleteStaff, newInviteLink } from "./actions";
+import { badge, button, card } from "@/lib/ui";
+import { createTeamMember, updateStaff, deleteStaff, newInviteLink, checkCleanerAlerts } from "./actions";
+import { ActionForm } from "@/components/ActionForm";
+import { PendingButton } from "@/components/PendingButton";
+import { pushConfigured } from "@/lib/push";
 import { PendingInvites } from "@/components/PendingInvites";
 import { InfoTooltip } from "@/components/InfoTooltip";
 
@@ -17,8 +20,10 @@ export const metadata = { title: "People" };
 // properties, days off) now that Cleaners no longer has a tab of its own. What
 // only an Admin can do (add or change Admin and Office logins) is left off
 // their view.
-export default async function TeamPage() {
+export default async function TeamPage({ searchParams }: { searchParams: Promise<{ alertsChecked?: string }> }) {
   const { session, db } = await requireStaff();
+  const alertsChecked = Number((await searchParams).alertsChecked) || 0;
+  const pushReady = pushConfigured();
   const isAdmin = session.user.role === "ADMIN";
   const modules = await getOrgModules(session.user.organizationId);
   const { start, end } = weekBounds();
@@ -32,7 +37,13 @@ export default async function TeamPage() {
     db.user.findMany({
       where: { role: "CLEANER" },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, email: true, _count: { select: { assignedCleans: true } } },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        invitePending: true,
+        _count: { select: { assignedCleans: true, pushSubscriptions: true } },
+      },
     }),
     // One grouped query rather than a count per cleaner: the point of the
     // list is comparing workload at a glance.
@@ -128,6 +139,24 @@ export default async function TeamPage() {
           Cleaners <span className="text-sm font-normal text-zinc-500">({cleaners.length})</span>
           <InfoTooltip text="They see only the properties they have cleans at. Open a cleaner to set their pay rate, properties and days off." />
         </h2>
+        {cleaners.length > 0 &&
+          (pushReady ? (
+            <div className="flex max-w-2xl flex-col items-start gap-2">
+              <p className="text-sm text-zinc-600">
+                {cleaners.filter((c) => c._count.pushSubscriptions > 0).length} of {cleaners.length} have alerts on.
+              </p>
+              <ActionForm action={checkCleanerAlerts} className="flex flex-col items-start gap-2">
+                <PendingButton className={button("secondary", "sm")}>Send all cleaners an alerts check</PendingButton>
+              </ActionForm>
+              {alertsChecked > 0 && (
+                <p role="status" className="text-sm text-emerald-700">
+                  Sent to {alertsChecked} {alertsChecked === 1 ? "cleaner" : "cleaners"}.
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-600">Phone alerts aren&apos;t set up on this server yet.</p>
+          ))}
         {cleaners.length === 0 ? (
           <p className="text-sm text-zinc-500">No cleaners yet. Add one with the button above.</p>
         ) : (
@@ -144,6 +173,11 @@ export default async function TeamPage() {
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{c.name}</p>
                       <p className="truncate text-sm text-zinc-500">{c.email}</p>
+                      {pushReady && !c.invitePending && (
+                        <span className={`mt-1 ${badge(c._count.pushSubscriptions > 0 ? "success" : "warning")}`}>
+                          {c._count.pushSubscriptions > 0 ? "Alerts on" : "Alerts off"}
+                        </span>
+                      )}
                     </div>
                     <div className="shrink-0 text-right text-sm text-zinc-500">
                       <p>

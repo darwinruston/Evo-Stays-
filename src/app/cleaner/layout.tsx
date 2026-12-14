@@ -22,6 +22,11 @@ export default async function CleanerLayout({ children }: { children: React.Reac
   const unread = await unreadNotificationCount(db, session.user.id);
   const modules = await getOrgModules(session.user.organizationId);
   const me = await db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true, tourSeenAt: true } });
+  const reminder = await db.notification.findFirst({
+    where: { userId: session.user.id, kind: "ALERTS_REMINDER" },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
   const items = [...NAV.filter((item) => item.href !== "/cleaner/laundry" || modules.laundry), { href: "/cleaner/notifications", icon: "bell" as const, label: "Notifications", count: unread, countLabel: "unread" }, { href: "/cleaner/profile", label: "Profile", avatar: { name: me?.name ?? session.user.name ?? "Profile", photoPath: me?.photoPath ?? null } }];
 
   return (
@@ -44,7 +49,7 @@ export default async function CleanerLayout({ children }: { children: React.Reac
       <main className="mx-auto max-w-md px-4 pt-6 pb-[calc(3rem+env(safe-area-inset-bottom))]">
         {children}
       </main>
-      {!session.user.impersonatedBy && <AlertsPrompt publicKey={vapidPublicKey()} />}
+      {!session.user.impersonatedBy && <AlertsPrompt publicKey={vapidPublicKey()} remindedAt={reminder?.createdAt.getTime()} />}
       {/* Opens by itself for a new cleaner. An admin looking in here has their
           own tour in the office pages. */}
       {me && !me.tourSeenAt && session.user.role === "CLEANER" && !session.user.impersonatedBy && (
