@@ -7,6 +7,7 @@
 export const ACCESS_OPTIONS = [
   { value: "KEY_SAFE", label: "Key safe" },
   { value: "LOCKBOX", label: "Lockbox" },
+  { value: "KEY_NEST", label: "KeyNest" },
   { value: "SMART_LOCK", label: "Smart lock / keypad" },
   { value: "COMMUNAL_ENTRANCE", label: "Communal entrance" },
   { value: "CONCIERGE", label: "Concierge / reception" },
@@ -29,6 +30,7 @@ export function parseAccessOptions(value: unknown): string[] {
 export const ACCESS_CODE_LABELS: Record<string, string> = {
   KEY_SAFE: "Key safe code",
   LOCKBOX: "Lockbox code",
+  KEY_NEST: "KeyNest collection code",
   SMART_LOCK: "Keypad code",
 };
 
