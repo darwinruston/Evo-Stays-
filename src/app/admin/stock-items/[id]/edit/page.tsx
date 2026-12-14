@@ -25,7 +25,14 @@ export default async function EditStockItemPage({ params }: { params: Promise<{ 
         <Link href="/admin/stock-items" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Stock items
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Edit stock item</h1>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">Edit stock item</h1>
+          {item.active && (
+            <Link href={`/admin/stock-items/${item.id}/apply`} className={button("secondary", "sm")}>
+              Add to properties
+            </Link>
+          )}
+        </div>
       </div>
 
       <ActionForm action={updateStockItem.bind(null, item.id)} className="flex max-w-lg flex-col gap-4">

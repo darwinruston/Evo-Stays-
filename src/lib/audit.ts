@@ -2,7 +2,7 @@ import type { ScopedPrismaClient } from "@/lib/prisma";
 
 // Kept to the entities this app actually tracks history for -- see the
 // AuditLog model comment in schema.prisma for what's deliberately excluded.
-export type AuditEntityType = "Clean" | "Property" | "Client" | "Cleaner" | "Invoice" | "Issue" | "Staff" | "Task";
+export type AuditEntityType = "Clean" | "Property" | "Client" | "Cleaner" | "Invoice" | "Issue" | "Staff" | "Task" | "StockItem";
 
 // Where an audit row's entity still lives, for linking back to it from the
 // activity list. The entity may since have been deleted -- callers don't
@@ -16,6 +16,7 @@ export const AUDIT_ENTITY_HREF: Record<AuditEntityType, (id: string) => string> 
   Issue: (id) => `/admin/issues/${id}`,
   Staff: () => "/admin/team",
   Task: (id) => `/admin/team/tasks/${id}`,
+  StockItem: (id) => `/admin/stock-items/${id}/edit`,
 };
 
 export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
@@ -27,6 +28,7 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
   Issue: "Issue",
   Staff: "People",
   Task: "Task",
+  StockItem: "Stock item",
 };
 
 // actorId is nullable to match the schema -- an automated change (Hostify

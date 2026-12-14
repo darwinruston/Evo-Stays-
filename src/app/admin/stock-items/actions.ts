@@ -6,6 +6,9 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/authz";
 import { assertModule } from "@/lib/modules";
+import { logAudit } from "@/lib/audit";
+import { AMENITY_COLUMNS, propertiesWithout } from "@/lib/stockApply";
+import { bandToDb, isStockLevelBand } from "@/lib/stock";
 // prisma (the raw client) is used once below, deliberately -- see the
 // comment on deleteStockItem.
 
@@ -29,6 +32,55 @@ export async function createStockItem(formData: FormData): Promise<ActionResult>
 
   revalidatePath("/admin/stock-items");
   redirect("/admin/stock-items");
+}
+
+// Puts one item on several properties at once, for one just added to the list.
+// Properties that already have it keep the level they are at.
+export async function applyStockItem(itemId: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+  await assertModule(session.user.organizationId, "stock");
+
+  const band = formData.get("band");
+  if (typeof band !== "string" || !isStockLevelBand(band)) return { error: "Pick a level." };
+  const ticked = formData.getAll("propertyId").filter((v): v is string => typeof v === "string");
+  if (ticked.length === 0) return { error: "Tick at least one property." };
+
+  const item = await db.stockItem.findUnique({
+    where: { id: itemId },
+    select: { name: true, active: true, levels: { select: { propertyId: true } } },
+  });
+  if (!item) return { error: "That item no longer exists." };
+  if (!item.active) return { error: "That item is switched off. Make it active first." };
+
+  // Only this company's properties come back, whatever ids were sent.
+  const properties = await db.property.findMany({
+    where: { id: { in: ticked } },
+    select: { id: true, ...AMENITY_COLUMNS },
+  });
+  const wanted = propertiesWithout(item, properties);
+
+  if (wanted.length > 0) {
+    await db.propertyStockLevel.createMany({
+      data: wanted.map((p) => ({
+        organizationId: session.user.organizationId,
+        propertyId: p.id,
+        stockItemId: itemId,
+        band: bandToDb(band),
+      })),
+      skipDuplicates: true,
+    });
+    await logAudit(db, {
+      actorId: session.user.id,
+      entityType: "StockItem",
+      entityId: itemId,
+      summary: `Added "${item.name}" to ${wanted.length} ${wanted.length === 1 ? "property" : "properties"}`,
+    });
+  }
+
+  revalidatePath("/admin/stock-items");
+  revalidatePath("/admin/stock");
+  revalidatePath("/admin/properties", "layout");
+  redirect(`/admin/stock-items?added=${itemId}&count=${wanted.length}`);
 }
 
 export async function updateStockItem(id: string, formData: FormData): Promise<ActionResult> {

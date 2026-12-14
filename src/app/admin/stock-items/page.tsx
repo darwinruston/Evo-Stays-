@@ -2,16 +2,29 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
 import { badge, button, card } from "@/lib/ui";
 import { InfoTooltip } from "@/components/InfoTooltip";
+import { getAreaView } from "@/lib/areas";
+import { AMENITY_COLUMNS, propertiesWithout } from "@/lib/stockApply";
 
 export const metadata = { title: "Stock items" };
 
-export default async function StockItemsPage() {
-  const { db } = await requireStaff();
+export default async function StockItemsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ added?: string; count?: string }>;
+}) {
+  const { session, db } = await requireStaff();
+  const { added, count } = await searchParams;
+  const { property: inArea } = await getAreaView(session.user.organizationId, session.user.id);
 
-  const items = await db.stockItem.findMany({
-    orderBy: { name: "asc" },
-    include: { _count: { select: { levels: true } } },
-  });
+  const [items, properties] = await Promise.all([
+    db.stockItem.findMany({
+      orderBy: { name: "asc" },
+      include: { levels: { select: { propertyId: true } } },
+    }),
+    db.property.findMany({ where: inArea, select: { id: true, ...AMENITY_COLUMNS } }),
+  ]);
+  const justAdded = added ? items.find((i) => i.id === added) : null;
+  const addedCount = Number(count) || 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -30,25 +43,36 @@ export default async function StockItemsPage() {
         </div>
       </div>
 
+      {justAdded && (
+        <p role="status" className={card("border-l-4 border-teal-600 p-4 text-sm text-zinc-700")}>
+          {justAdded.name} added to {addedCount} {addedCount === 1 ? "property" : "properties"}.
+        </p>
+      )}
+
       {items.length === 0 ? (
         <p className="text-sm text-zinc-600">No stock items yet.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className={card("flex items-center justify-between gap-3 pr-4")}>
               <Link
                 href={`/admin/stock-items/${item.id}/edit`}
-                className={card("flex items-center justify-between p-4 transition-colors hover:bg-black/[0.02]")}
+                className="min-w-0 flex-1 p-4 transition-colors hover:bg-black/[0.02]"
               >
-                <div>
-                  <p className="font-medium">{item.name}</p>
-                  <p className="text-sm text-zinc-500">
-                    Configured on {item._count.levels}{" "}
-                    {item._count.levels === 1 ? "property" : "properties"}
-                  </p>
-                </div>
-                {!item.active && <span className={badge("outline")}>Inactive</span>}
+                <p className="font-medium [overflow-wrap:anywhere]">{item.name}</p>
+                <p className="text-sm text-zinc-500">
+                  Configured on {item.levels.length} {item.levels.length === 1 ? "property" : "properties"}
+                </p>
               </Link>
+              {!item.active ? (
+                <span className={badge("outline")}>Inactive</span>
+              ) : (
+                propertiesWithout(item, properties).length > 0 && (
+                  <Link href={`/admin/stock-items/${item.id}/apply`} className={`${button("secondary", "sm")} shrink-0`}>
+                    Add to properties
+                  </Link>
+                )
+              )}
             </li>
           ))}
         </ul>
