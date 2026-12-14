@@ -216,8 +216,8 @@ export async function sendCheckInReminders(db: ScopedPrismaClient, now = new Dat
     due.map((c) => ({
       userId: c.assignedToId!,
       kind: "CHECK_IN_REMINDER" as const,
-      title: `Check in at ${propertyDisplayName(c.property)}`,
-      body: `You're due at ${formatTimeOfDay(c.plannedArrivalAt!)}. Tap to check in when you get there.`,
+      title: "Remember to check in on arrival",
+      body: `${propertyDisplayName(c.property)}, ${formatTimeOfDay(c.plannedArrivalAt!)}.`,
       href: `/cleaner/cleans/${c.id}`,
     })),
   );
