@@ -6,7 +6,8 @@ import type { ScopedPrismaClient } from "@/lib/prisma";
 //
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
 //   VAPID_SUBJECT (optional): a mailto: or https: contact the push services
-//   can reach if there's a problem. Defaults to APP_URL, else a placeholder.
+//   can reach if there's a problem. Defaults to APP_URL (or AUTH_URL), else a
+//   placeholder.
 //
 // Entirely optional, like email: with the keys unset, pushConfigured() is
 // false and notifications stay in-app (and email) only.
@@ -22,7 +23,7 @@ export function vapidPublicKey(): string | null {
 let keysSet = false;
 function ensureKeys(): void {
   if (keysSet) return;
-  const appUrl = process.env.APP_URL;
+  const appUrl = process.env.APP_URL ?? process.env.AUTH_URL;
   const subject = process.env.VAPID_SUBJECT ?? (appUrl?.startsWith("https://") ? appUrl : "mailto:push@evostays.example");
   webpush.setVapidDetails(subject, process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
   keysSet = true;

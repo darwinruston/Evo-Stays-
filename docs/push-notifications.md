@@ -24,7 +24,7 @@ VAPID_PRIVATE_KEY="..."
 Keep the private key secret, and do not change the pair later: every phone that
 has turned alerts on is tied to the public key, and would have to turn them on
 again. Optionally set `VAPID_SUBJECT` (a `mailto:` or `https:` contact for the
-push services); it defaults to `APP_URL`.
+push services); it defaults to `APP_URL`, then `AUTH_URL`.
 
 With the keys unset, nothing breaks: alerts simply stay in the app (and email).
 

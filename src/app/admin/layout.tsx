@@ -11,6 +11,8 @@ import { prisma } from "@/lib/prisma";
 import { loadSafetyAttention } from "@/lib/safetyOverview";
 import { getAreaView } from "@/lib/areas";
 import { AreaBar } from "@/components/AreaBar";
+import { DeviceSetupBanner } from "@/components/DeviceSetupBanner";
+import { vapidPublicKey } from "@/lib/push";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { saveView } from "./areaActions";
 import { logoutAction } from "../logout/actions";
@@ -165,6 +167,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           on desktop too, where the padding is a no-op either way, so the
           same fix applies without a breakpoint split. */}
       <main className="px-4 pt-10 pb-[calc(3rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10">
+        {/* Offers to switch alerts on for this phone, as the cleaner and linen screens do. */}
+        {!session.user.impersonatedBy && (
+          <div className="mb-6 max-w-xl empty:hidden">
+            <DeviceSetupBanner publicKey={vapidPublicKey()} />
+          </div>
+        )}
         <SectionTabs sections={sections.map((s) => ({ key: s.key, tabs: s.tabs }))} />
         <AreaBar
           areas={view.areas}
