@@ -1,7 +1,7 @@
 import { PendingButton } from "@/components/PendingButton";
 import type { ActionResult } from "@/lib/actionResult";
 import { ActionForm } from "@/components/ActionForm";
-import { stockSuits } from "@/lib/dishwasherStock";
+import { stockSuits } from "@/lib/stockNeeds";
 import { knownNoDishwasher } from "@/lib/amenities";
 import Link from "next/link";
 import { notFound } from "next/navigation";

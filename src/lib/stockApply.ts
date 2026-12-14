@@ -1,15 +1,23 @@
-// Which properties a stock item could still be put on: those without it, leaving
-// out any it makes no sense at (dishwasher supplies with no dishwasher).
+// Which properties a stock item could still be put on: those without it. Ones
+// missing what it needs (a coffee machine for coffee pods) are kept apart.
 
 import type { PropertyAmenities } from "@/lib/amenities";
-import { stockSuits } from "@/lib/dishwasherStock";
+import { stockCanBeAdded } from "@/lib/stockNeeds";
 
 export function propertiesWithout<P extends PropertyAmenities & { id: string }>(
   item: { name: string; levels: { propertyId: string }[] },
   properties: P[],
 ): P[] {
   const have = new Set(item.levels.map((l) => l.propertyId));
-  return properties.filter((p) => !have.has(p.id) && stockSuits(item.name, p));
+  return properties.filter((p) => !have.has(p.id) && stockCanBeAdded(item.name, p));
+}
+
+export function propertiesBlocked<P extends PropertyAmenities & { id: string }>(
+  item: { name: string; levels: { propertyId: string }[] },
+  properties: P[],
+): P[] {
+  const have = new Set(item.levels.map((l) => l.propertyId));
+  return properties.filter((p) => !have.has(p.id) && !stockCanBeAdded(item.name, p));
 }
 
 // The columns that test needs.

@@ -2,7 +2,7 @@ import { SafeImage } from "@/components/SafeImage";
 import { PendingButton } from "@/components/PendingButton";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmAction } from "@/components/ConfirmAction";
-import { stockSuits } from "@/lib/dishwasherStock";
+import { stockCanBeAdded, stockNeedsLabel, stockSuits } from "@/lib/stockNeeds";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff, staffMetadataDb } from "@/lib/authz";
@@ -150,11 +150,11 @@ export default async function PropertyDetailPage({
     where: { active: true, id: { notIn: [...configuredItemIds] } },
     orderBy: { name: "asc" },
   });
-  // No dishwasher, no dishwasher stock: it is not offered, and any already
-  // here is pointed out so it can be removed.
-  const availableItems = unconfiguredItems.filter((i) => stockSuits(i.name, property));
+  // Stock that needs something (coffee pods, dishwasher tablets) is only offered
+  // where that is ticked. Any already here without it is pointed out.
+  const availableItems = unconfiguredItems.filter((i) => stockCanBeAdded(i.name, property));
+  const heldBack = unconfiguredItems.filter((i) => !stockCanBeAdded(i.name, property));
   const unusedStock = property.stockLevels.filter((l) => !stockSuits(l.stockItem.name, property));
-  const heldBackCount = unconfiguredItems.length - availableItems.length;
   // The stock already here, grouped by where it is kept in the order a
   // cleaner walks through it.
   const stockGroups = groupByStockZone(property.stockLevels, (l) => l.stockItem.name);
@@ -702,13 +702,18 @@ export default async function PropertyDetailPage({
 
         {unusedStock.length > 0 && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            This property has no dishwasher, so cleaners are not asked about {unusedStock.map((l) => l.stockItem.name).join(", ")}.
-            Remove with the ✕ if not needed.
+            Cleaners are not asked about{" "}
+            {unusedStock.map((l) => `${l.stockItem.name} (no ${stockNeedsLabel(l.stockItem.name)})`).join(", ")}. Remove with
+            the ✕ if not needed.
           </p>
         )}
-        {heldBackCount > 0 && (
+        {heldBack.length > 0 && (
           <p className="text-sm text-zinc-500">
-            Dishwasher supplies are left out, as this property has no dishwasher.
+            Not offered until ticked under{" "}
+            <Link href={`/admin/properties/${property.id}`} className="underline underline-offset-2">
+              Amenities
+            </Link>
+            : {heldBack.map((i) => `${i.name} (${stockNeedsLabel(i.name)})`).join(", ")}.
           </p>
         )}
 

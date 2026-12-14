@@ -3,7 +3,8 @@ import { requireStaff } from "@/lib/authz";
 import { badge, button, card } from "@/lib/ui";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { getAreaView } from "@/lib/areas";
-import { AMENITY_COLUMNS, propertiesWithout } from "@/lib/stockApply";
+import { AMENITY_COLUMNS, propertiesBlocked, propertiesWithout } from "@/lib/stockApply";
+import { stockNeedsLabel } from "@/lib/stockNeeds";
 
 export const metadata = { title: "Stock items" };
 
@@ -35,7 +36,7 @@ export default async function StockItemsPage({
         <div className="mt-2 flex items-center justify-between">
           <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
             Stock items
-            <InfoTooltip text="The catalogue every property's stock is picked from. The order a cleaner checks stock in is worked out from the item names, so there is nothing to set up." />
+            <InfoTooltip text="The catalogue every property's stock is picked from. The order a cleaner checks stock in is worked out from the item names, so there is nothing to set up. Items that need something, such as coffee pods or dishwasher tablets, can only go on properties with it ticked under Amenities." />
           </h1>
           <Link href="/admin/stock-items/new" className={button("primary", "sm")}>
             New item
@@ -62,12 +63,16 @@ export default async function StockItemsPage({
                 <p className="font-medium [overflow-wrap:anywhere]">{item.name}</p>
                 <p className="text-sm text-zinc-500">
                   Configured on {item.levels.length} {item.levels.length === 1 ? "property" : "properties"}
+                  {stockNeedsLabel(item.name) && ` · needs ${stockNeedsLabel(item.name)}`}
                 </p>
               </Link>
               {!item.active ? (
                 <span className={badge("outline")}>Inactive</span>
               ) : (
-                propertiesWithout(item, properties).length > 0 && (
+                // A new item keeps the button even when nothing can take it
+                // yet, as the page behind it says why.
+                (propertiesWithout(item, properties).length > 0 ||
+                  (item.levels.length === 0 && propertiesBlocked(item, properties).length > 0)) && (
                   <Link href={`/admin/stock-items/${item.id}/apply`} className={`${button("secondary", "sm")} shrink-0`}>
                     Add to properties
                   </Link>

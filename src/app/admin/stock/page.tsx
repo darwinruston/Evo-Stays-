@@ -1,4 +1,4 @@
-import { stockSuits } from "@/lib/dishwasherStock";
+import { stockSuits } from "@/lib/stockNeeds";
 import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";

@@ -2,7 +2,7 @@
 
 import { ACCESS_CODE_LABELS, ACCESS_CODE_MAX } from "@/lib/accessOptions";
 import { photoProblem } from "@/lib/imageTypes";
-import { stockSuits } from "@/lib/dishwasherStock";
+import { stockCanBeAdded, stockNeedsLabel } from "@/lib/stockNeeds";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma, PropertyManagement, PropertyType } from "@prisma/client";
@@ -384,7 +384,9 @@ export async function addPropertyStockLevel(propertyId: string, formData: FormDa
     db.property.findUnique({ where: { id: propertyId } }),
   ]);
   if (!item || !property) return { error: "Pick an item" };
-  if (!stockSuits(item.name, property)) return { error: "This property has no dishwasher" };
+  if (!stockCanBeAdded(item.name, property)) {
+    return { error: `Tick ${stockNeedsLabel(item.name)} under Amenities before adding that here.` };
+  }
 
   await db.propertyStockLevel.create({
     data: { organizationId: session.user.organizationId, propertyId, stockItemId, band: bandToDb(band) },
@@ -413,8 +415,8 @@ export async function addAllPropertyStock(propertyId: string, formData: FormData
     db.propertyStockLevel.findMany({ where: { propertyId }, select: { stockItemId: true } }),
   ]);
   const have = new Set(existing.map((l) => l.stockItemId));
-  const missing = items.filter((i) => !have.has(i.id) && stockSuits(i.name, property));
-  if (missing.length === 0) return { error: "Every active item is already on this property" };
+  const missing = items.filter((i) => !have.has(i.id) && stockCanBeAdded(i.name, property));
+  if (missing.length === 0) return { error: "There is nothing left that can be added to this property" };
 
   await db.propertyStockLevel.createMany({
     data: missing.map((i) => ({

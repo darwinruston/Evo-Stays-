@@ -29,7 +29,7 @@ export function PropertyAmenitiesSection({
     <section className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
         Amenities
-        <InfoTooltip text="What is in this property. Ticks come from the listing where the booking system sends it; correct any that are wrong and your correction is kept. A property known to have no dishwasher loses the dishwasher line on the cleaning checklist." />
+        <InfoTooltip text="What is in this property. Ticks come from the listing where the booking system sends it; correct any that are wrong and your correction is kept. Stock such as coffee pods or dishwasher tablets can only be added where the matching box is ticked. A property known to have no dishwasher loses the dishwasher line on the cleaning checklist." />
       </h2>
       <AmenitiesPanel
         summary={ticked > 0 ? `${ticked} ticked` : "None ticked yet"}

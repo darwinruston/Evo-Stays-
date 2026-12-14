@@ -1,6 +1,6 @@
 "use server";
 
-import { stockSuits } from "@/lib/dishwasherStock";
+import { stockSuits } from "@/lib/stockNeeds";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma, type ScopedPrismaClient } from "@/lib/prisma";

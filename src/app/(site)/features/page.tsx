@@ -100,7 +100,7 @@ const AREAS: Area[] = [
     lead: "Nobody counts bin bags. They say whether there are enough.",
     points: [
       "Choose which items to track at each property, or add them all at once",
-      "Dishwasher supplies are only offered where there is a dishwasher",
+      "Coffee pods, dishwasher tablets and the like are only offered where the property has the machine",
       "Cleaners are walked through the items room by room",
       "Cleaners tap High, Medium, Low or None. No counting",
       "One list shows every property running low",

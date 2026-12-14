@@ -6,7 +6,8 @@ import { getAreaView } from "@/lib/areas";
 import { ActionForm } from "@/components/ActionForm";
 import { PendingButton } from "@/components/PendingButton";
 import { TickAll } from "@/components/TickAll";
-import { AMENITY_COLUMNS, propertiesWithout } from "@/lib/stockApply";
+import { AMENITY_COLUMNS, propertiesBlocked, propertiesWithout } from "@/lib/stockApply";
+import { stockNeedsLabel } from "@/lib/stockNeeds";
 import { STOCK_BANDS, STOCK_BAND_LABELS } from "@/lib/stock";
 import { button, card, inputCompact } from "@/lib/ui";
 import { applyStockItem } from "../../actions";
@@ -32,9 +33,11 @@ export default async function ApplyStockItemPage({ params }: { params: Promise<{
   // An inactive item isn't offered anywhere new.
   if (!item.active) redirect("/admin/stock-items");
 
-  const missing = propertiesWithout(item, properties).sort((a, b) =>
-    propertyDisplayName(a).localeCompare(propertyDisplayName(b)),
-  );
+  const byName = (a: (typeof properties)[number], b: (typeof properties)[number]) =>
+    propertyDisplayName(a).localeCompare(propertyDisplayName(b));
+  const missing = propertiesWithout(item, properties).sort(byName);
+  const blocked = propertiesBlocked(item, properties).sort(byName);
+  const needs = stockNeedsLabel(item.name);
 
   return (
     <div className="flex max-w-xl flex-col gap-6">
@@ -48,7 +51,9 @@ export default async function ApplyStockItemPage({ params }: { params: Promise<{
       </div>
 
       {missing.length === 0 ? (
-        <p className="text-sm text-zinc-600">Every property that can use it already has it.</p>
+        <p className="text-sm text-zinc-600">
+          {blocked.length > 0 ? `No other property has ${needs} ticked.` : "Every property already has it."}
+        </p>
       ) : (
         <ActionForm action={applyStockItem.bind(null, item.id)} className="flex flex-col gap-4">
           <TickAll name="propertyId" />
@@ -79,6 +84,23 @@ export default async function ApplyStockItemPage({ params }: { params: Promise<{
             <PendingButton className={button("primary", "sm")}>Add to ticked properties</PendingButton>
           </div>
         </ActionForm>
+      )}
+
+      {blocked.length > 0 && (
+        <section className="flex flex-col gap-2 border-t border-black/5 pt-5">
+          <h2 className="text-sm font-medium text-zinc-500">
+            Needs {needs} ticked under Amenities ({blocked.length})
+          </h2>
+          <ul className="flex flex-col gap-1.5">
+            {blocked.map((p) => (
+              <li key={p.id} className="text-sm">
+                <Link href={`/admin/properties/${p.id}`} className="underline decoration-zinc-300 underline-offset-2 hover:text-zinc-900">
+                  {propertyDisplayName(p)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );
