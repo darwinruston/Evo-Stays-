@@ -5,7 +5,7 @@ import { requireCleaner, cleanerPropertyWhere } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";
 import { PropertyDetails } from "@/components/PropertyDetails";
 import { WelcomePackEditor } from "@/components/WelcomePackEditor";
-import { addMyWelcomeItem, removeMyWelcomeItem } from "../../actions";
+import { addMyWelcomeItem, removeMyWelcomeItem, setMyWelcomeLevel } from "../../actions";
 import { card } from "@/lib/ui";
 
 export const metadata = { title: "Property" };
@@ -45,6 +45,7 @@ export default async function CleanerPropertyPage({ params }: { params: Promise<
           items={property.welcomeItems}
           add={addMyWelcomeItem.bind(null, property.id)}
           remove={removeMyWelcomeItem.bind(null, property.id)}
+          setLevel={setMyWelcomeLevel.bind(null, property.id)}
         />
       </section>
 

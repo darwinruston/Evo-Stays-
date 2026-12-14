@@ -65,9 +65,15 @@ export default async function AdminHomePage() {
     }),
   ]);
 
-  const lowProperties = new Set(
-    stockLevels.filter((l) => isRunningLow(l) && stockSuits(l.stockItem.name, l.property)).map((l) => l.propertyId),
-  ).size;
+  // A welcome pack item running low counts the same as a stock item.
+  const lowWelcome = await db.propertyWelcomeItem.findMany({
+    where: { property: inArea, band: { in: ["LOW", "NONE"] } },
+    select: { propertyId: true },
+  });
+  const lowProperties = new Set([
+    ...stockLevels.filter((l) => isRunningLow(l) && stockSuits(l.stockItem.name, l.property)).map((l) => l.propertyId),
+    ...lowWelcome.map((w) => w.propertyId),
+  ]).size;
 
   // Only unfinished cleans have a turnover worth flagging -- one pass over
   // the synced bookings for the whole list (see turnoversFor).

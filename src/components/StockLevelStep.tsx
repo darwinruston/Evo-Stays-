@@ -32,6 +32,7 @@ export function StockLevelStep({
   areaPosition,
   areaTotal,
   movedOn,
+  label = "Stock",
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   itemName: string;
@@ -47,6 +48,8 @@ export function StockLevelStep({
   areaTotal: number;
   // This is the first item of a new area: time to move on.
   movedOn: boolean;
+  // What is being counted through: stock, or the welcome pack.
+  label?: string;
 }) {
   const [selected, setSelected] = useState<StockLevelBand>(predicted);
   const alternatives = BAND_ORDER.filter((b) => b !== selected);
@@ -66,7 +69,7 @@ export function StockLevelStep({
           <p className="mb-2 text-sm font-medium text-zinc-900">Now the {areaName.toLowerCase()}.</p>
         )}
         <p className="text-xs text-zinc-500">
-          Stock {position} of {total}
+          {label} {position} of {total}
         </p>
         <h2 className="text-sm font-medium">
           {itemName}

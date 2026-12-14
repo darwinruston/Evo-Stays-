@@ -4,7 +4,6 @@ import { bandFromDb } from "@/lib/stock";
 import { card } from "@/lib/ui";
 import { SafeImage } from "@/components/SafeImage";
 import { StockLevelIndicator } from "@/components/StockLevelIndicator";
-import { welcomeLabel } from "@/lib/welcomePack";
 
 type LogPhoto = { id: string; path: string; stage: "BEFORE" | "AFTER" };
 type LogStockUsage = {
@@ -15,7 +14,7 @@ type LogStockUsage = {
 
 type LogAnswer = { id: string; questionText: string; yes: boolean };
 
-type LogWelcomeItem = { id: string; name: string; quantity: number; putOut: boolean };
+type LogWelcomeItem = { id: string; name: string; band: PrismaStockLevelBand };
 
 type LogLike = {
   note: string | null;
@@ -78,10 +77,8 @@ function WelcomeGroup({ items }: { items: LogWelcomeItem[] }) {
       <ul className={card("divide-y divide-black/5 px-4 py-1")}>
         {items.map((item) => (
           <li key={item.id} className="flex items-center justify-between gap-4 py-2 text-sm">
-            <span className="min-w-0 text-zinc-600 [overflow-wrap:anywhere]">{welcomeLabel(item)}</span>
-            <span className={`shrink-0 font-medium ${item.putOut ? "text-zinc-900" : "text-amber-700"}`}>
-              {item.putOut ? "Put out" : "Not put out"}
-            </span>
+            <span className="min-w-0 text-zinc-600 [overflow-wrap:anywhere]">{item.name}</span>
+            <StockLevelIndicator band={bandFromDb(item.band)} />
           </li>
         ))}
       </ul>

@@ -49,6 +49,7 @@ import {
   removePropertyQuestion,
   addWelcomeItem,
   removeWelcomeItem,
+  setWelcomeLevel,
   saveSafetyCheck,
   uploadSafetyDocuments,
   removeSafetyDocument,
@@ -223,6 +224,7 @@ export default async function PropertyDetailPage({
   );
 
   const lowStockCount = modules.stock ? property.stockLevels.filter((l) => isRunningLow(l) && stockSuits(l.stockItem.name, property)).length : 0;
+  const lowWelcomeCount = property.welcomeItems.filter(isRunningLow).length;
   const syncFailing =
     modules.sync &&
     (property.pmsLastSyncError !== null || property.calendarFeeds.some((f) => f.lastSyncError !== null));
@@ -299,6 +301,11 @@ export default async function PropertyDetailPage({
               {lowStockCount > 0 && (
                 <Link href="?tab=checklist" className={badge("warning")}>
                   {lowStockCount} stock {lowStockCount === 1 ? "item" : "items"} running low
+                </Link>
+              )}
+              {lowWelcomeCount > 0 && (
+                <Link href="?tab=checklist" className={badge("warning")}>
+                  {lowWelcomeCount} welcome pack {lowWelcomeCount === 1 ? "item" : "items"} running low
                 </Link>
               )}
               {safetyAttention > 0 && (
@@ -592,13 +599,14 @@ export default async function PropertyDetailPage({
         <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
           Welcome pack{" "}
           <span className="text-sm font-normal text-zinc-500">({property.welcomeItems.length})</span>
-          <InfoTooltip text="What gets set out for each guest here, separate from stock. Cleaners tick off what they have put out on every visit, and can add to or take from the list. Their changes show in Activity." />
+          <InfoTooltip text="What gets set out for each guest here, separate from stock. Cleaners record a level for each item on every visit, the same as stock, and can add to or take from the list. Their changes show in Activity." />
         </h2>
         <WelcomePackEditor
           grid
           items={property.welcomeItems}
           add={addWelcomeItem.bind(null, property.id)}
           remove={removeWelcomeItem.bind(null, property.id)}
+          setLevel={setWelcomeLevel.bind(null, property.id)}
         />
       </section>
       <section className="flex flex-col gap-3">

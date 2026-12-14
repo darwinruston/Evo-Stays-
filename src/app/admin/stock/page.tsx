@@ -27,19 +27,36 @@ export default async function StockOverviewPage() {
     orderBy: { updatedAt: "desc" },
   });
 
-  const low = levels.filter((l) => isRunningLow(l) && stockSuits(l.stockItem.name, l.property));
+  // Welcome pack items are kept track of the same way, so they show here too.
+  const welcome = await db.propertyWelcomeItem.findMany({
+    where: { property: inArea },
+    include: { property: { select: { id: true, nickname: true, name: true, address: true, client: { select: { name: true } } } } },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const low = [
+    ...levels
+      .filter((l) => isRunningLow(l) && stockSuits(l.stockItem.name, l.property))
+      .map((l) => ({ id: l.id, name: l.stockItem.name, band: l.band, property: l.property, updatedAt: l.updatedAt, welcome: false })),
+    ...welcome
+      .filter(isRunningLow)
+      .map((w) => ({ id: w.id, name: w.name, band: w.band, property: w.property, updatedAt: w.updatedAt, welcome: true })),
+  ].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 
   // Grouped by property for the "All stock" browse section below -- sorted
   // alphabetically so it reads the same way on every visit, unlike "Running
   // low" above (deliberately ordered by most-recently-updated, which suits
   // an alert feed but not something meant to be scanned as a whole).
   type Level = (typeof levels)[number];
-  const byProperty = new Map<string, { property: Level["property"]; levels: Level[] }>();
-  for (const level of levels) {
-    const group = byProperty.get(level.property.id) ?? { property: level.property, levels: [] };
-    group.levels.push(level);
-    byProperty.set(level.property.id, group);
-  }
+  type Shown = (typeof welcome)[number]["property"];
+  const byProperty = new Map<string, { property: Shown; levels: Level[]; welcome: typeof welcome }>();
+  const groupFor = (property: Shown) => {
+    const group = byProperty.get(property.id) ?? { property, levels: [], welcome: [] };
+    byProperty.set(property.id, group);
+    return group;
+  };
+  for (const level of levels) groupFor(level.property).levels.push(level);
+  for (const item of welcome) groupFor(item.property).welcome.push(item);
   const propertyGroups = [...byProperty.values()]
     .map((group) => ({
       ...group,
@@ -71,8 +88,9 @@ export default async function StockOverviewPage() {
                   className={card("flex items-center justify-between gap-4 p-4 transition-colors hover:bg-black/[0.02]")}
                 >
                   <div className="min-w-0">
-                    <p className="font-medium">{level.stockItem.name}</p>
+                    <p className="font-medium">{level.name}</p>
                     <p className="truncate text-sm text-zinc-500">
+                      {level.welcome && "Welcome pack · "}
                       {propertyDisplayName(level.property)} · {level.property.client.name}
                     </p>
                   </div>
@@ -86,7 +104,7 @@ export default async function StockOverviewPage() {
 
       <section className="flex flex-col gap-4">
         <h2 className="text-sm font-medium text-zinc-500">
-          All stock ({levels.length} {levels.length === 1 ? "item" : "items"} across{" "}
+          All stock ({levels.length + welcome.length} {levels.length + welcome.length === 1 ? "item" : "items"} across{" "}
           {propertyGroups.length} {propertyGroups.length === 1 ? "property" : "properties"})
         </h2>
         {propertyGroups.length === 0 ? (
@@ -95,7 +113,7 @@ export default async function StockOverviewPage() {
           </p>
         ) : (
           <div className="flex flex-col gap-6">
-            {propertyGroups.map(({ property, areaGroups }) => (
+            {propertyGroups.map(({ property, areaGroups, welcome: pack }) => (
               <div key={property.id} className="flex flex-col gap-2">
                 <Link
                   href={`/admin/properties/${property.id}`}
@@ -121,6 +139,19 @@ export default async function StockOverviewPage() {
                     </ul>
                   </div>
                 ))}
+                {pack.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase">Welcome pack</h3>
+                    <ul className="flex flex-col gap-2">
+                      {pack.map((item) => (
+                        <li key={item.id} className={card("flex items-center justify-between gap-4 p-4")}>
+                          <p className="font-medium">{item.name}</p>
+                          <StockLevelIndicator band={bandFromDb(item.band)} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             ))}
           </div>

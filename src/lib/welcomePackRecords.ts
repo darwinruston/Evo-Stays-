@@ -6,7 +6,8 @@ import type { ScopedPrismaClient } from "@/lib/prisma";
 import type { ActionResult } from "@/lib/actionResult";
 import { logAudit } from "@/lib/audit";
 import { propertyDisplayName } from "@/lib/address";
-import { WELCOME_ITEMS_MAX, WELCOME_NAME_MAX, WELCOME_QUANTITY_MAX, welcomeLabel } from "@/lib/welcomePack";
+import { WELCOME_ITEMS_MAX, WELCOME_NAME_MAX } from "@/lib/welcomePack";
+import { bandToDb, isStockLevelBand } from "@/lib/stock";
 
 type Who = { organizationId: string; actorId: string; propertyId: string };
 
@@ -17,11 +18,6 @@ export async function addWelcomeItemRecord(db: ScopedPrismaClient, who: Who, for
   const name = typeof raw === "string" ? raw.trim() : "";
   if (!name) return { error: "Say what goes in the pack." };
   if (name.length > WELCOME_NAME_MAX) return { error: `Keep the item under ${WELCOME_NAME_MAX} characters.` };
-  const quantity = Number(formData.get("quantity") || 1);
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > WELCOME_QUANTITY_MAX) {
-    return { error: `How many should be a whole number from 1 to ${WELCOME_QUANTITY_MAX}.` };
-  }
-
   const property = await db.property.findFirst({ where: { id: who.propertyId }, ...propertyNames });
   if (!property) return { error: "That property no longer exists." };
   const existing = await db.propertyWelcomeItem.findMany({ where: { propertyId: who.propertyId }, select: { name: true } });
@@ -29,17 +25,17 @@ export async function addWelcomeItemRecord(db: ScopedPrismaClient, who: Who, for
     return { error: `A welcome pack can have up to ${WELCOME_ITEMS_MAX} items.` };
   }
   if (existing.some((i) => i.name.toLowerCase() === name.toLowerCase())) {
-    return { error: "That is already in the pack. Remove it first to change how many." };
+    return { error: "That is already in the pack." };
   }
 
   await db.propertyWelcomeItem.create({
-    data: { organizationId: who.organizationId, propertyId: who.propertyId, name, quantity },
+    data: { organizationId: who.organizationId, propertyId: who.propertyId, name },
   });
   await logAudit(db, {
     actorId: who.actorId,
     entityType: "Property",
     entityId: who.propertyId,
-    summary: `Added "${welcomeLabel({ name, quantity })}" to the welcome pack at ${propertyDisplayName(property)}`,
+    summary: `Added "${name}" to the welcome pack at ${propertyDisplayName(property)}`,
   });
 }
 
@@ -47,7 +43,7 @@ export async function removeWelcomeItemRecord(db: ScopedPrismaClient, who: Who, 
   // Looked up through the property, so a crafted id can't reach another one's pack.
   const item = await db.propertyWelcomeItem.findFirst({
     where: { id: itemId, propertyId: who.propertyId },
-    select: { name: true, quantity: true, property: propertyNames },
+    select: { name: true, property: propertyNames },
   });
   if (!item) return;
 
@@ -56,6 +52,22 @@ export async function removeWelcomeItemRecord(db: ScopedPrismaClient, who: Who, 
     actorId: who.actorId,
     entityType: "Property",
     entityId: who.propertyId,
-    summary: `Removed "${welcomeLabel(item)}" from the welcome pack at ${propertyDisplayName(item.property)}`,
+    summary: `Removed "${item.name}" from the welcome pack at ${propertyDisplayName(item.property)}`,
   });
+}
+
+// Putting a level right from a property's page, the same as for stock.
+export async function setWelcomeItemLevelRecord(
+  db: ScopedPrismaClient,
+  propertyId: string,
+  itemId: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const band = formData.get("band");
+  if (typeof band !== "string" || !isStockLevelBand(band)) return { error: "Pick a level." };
+
+  const item = await db.propertyWelcomeItem.findFirst({ where: { id: itemId, propertyId }, select: { id: true } });
+  if (!item) return { error: "That item is no longer in the welcome pack." };
+
+  await db.propertyWelcomeItem.update({ where: { id: item.id }, data: { band: bandToDb(band) } });
 }

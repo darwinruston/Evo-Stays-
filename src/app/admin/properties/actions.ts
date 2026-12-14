@@ -23,7 +23,7 @@ import { propertyDisplayName } from "@/lib/address";
 import { logAudit } from "@/lib/audit";
 import { CHECKLIST_ROOM_MAX, CHECKLIST_TEXT_MAX, normaliseRoom } from "@/lib/cleaningChecklist";
 import { QUESTION_MAX, QUESTIONS_PER_PROPERTY_MAX } from "@/lib/propertyQuestions";
-import { addWelcomeItemRecord, removeWelcomeItemRecord } from "@/lib/welcomePackRecords";
+import { addWelcomeItemRecord, removeWelcomeItemRecord, setWelcomeItemLevelRecord } from "@/lib/welcomePackRecords";
 import {
   SAFETY_INTERVAL_MAX_MONTHS,
   SAFETY_NOTE_MAX,
@@ -704,6 +704,16 @@ export async function removeWelcomeItem(propertyId: string, itemId: string) {
 
   revalidatePath(`/admin/properties/${propertyId}`);
   revalidatePath("/cleaner", "layout");
+}
+
+export async function setWelcomeLevel(propertyId: string, itemId: string, formData: FormData): Promise<ActionResult> {
+  const { db } = await requireStaff();
+  const result = await setWelcomeItemLevelRecord(db, propertyId, itemId, formData);
+  if (result) return result;
+
+  revalidatePath(`/admin/properties/${propertyId}`);
+  revalidatePath("/admin/stock");
+  revalidatePath("/admin");
 }
 
 // An extra yes or no question this property asks its cleaner at check-out (see

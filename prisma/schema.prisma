@@ -1441,16 +1441,18 @@ model PropertyWelcomeItem {
   property       Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   propertyId     String
   name           String
-  quantity       Int                @default(1)
+  // How much there is, kept track of the same way as stock.
+  band           StockLevelBand     @default(HIGH)
   createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @default(now()) @updatedAt
   visits         CleanWelcomeItem[]
 
   @@index([organizationId])
   @@index([propertyId])
 }
 
-// Whether one item was put out on one visit. Name and quantity are copied in, so
-// the record still reads properly after the pack changes.
+// The level one item was left at on one visit. The name is copied in, so the
+// record still reads properly after the pack changes.
 model CleanWelcomeItem {
   id             String               @id @default(cuid())
   organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -1460,8 +1462,7 @@ model CleanWelcomeItem {
   item           PropertyWelcomeItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
   itemId         String?
   name           String
-  quantity       Int
-  putOut         Boolean
+  band           StockLevelBand
   createdAt      DateTime             @default(now())
 
   @@index([organizationId])
