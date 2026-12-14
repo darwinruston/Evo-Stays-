@@ -14,6 +14,7 @@ import { logAudit } from "@/lib/audit";
 import type { ActionResult } from "@/lib/actionResult";
 import { dayBounds, parseIsoDate } from "@/lib/schedule";
 import { notify, cleanAssignedNotice, cleanUnassignedNotice } from "@/lib/notify";
+import { RESET_ARRIVAL } from "@/lib/arrival";
 
 function str(formData: FormData, key: string): string | null {
   const raw = formData.get(key);
@@ -261,7 +262,7 @@ export async function reassignUpcomingCleans(cleanerId: string, formData: FormDa
   }
 
   const ids = affected.map((c) => c.id);
-  await db.clean.updateMany({ where: { id: { in: ids } }, data: { assignedToId: targetCleanerId } });
+  await db.clean.updateMany({ where: { id: { in: ids } }, data: { assignedToId: targetCleanerId, ...RESET_ARRIVAL } });
 
   // One notify call for the whole batch, so each cleaner gets a single
   // email listing every clean that moved rather than one per clean.
@@ -331,7 +332,7 @@ async function moveCleansToCleaner(
   if (affected.length === 0) return 0;
 
   const ids = affected.map((c) => c.id);
-  await db.clean.updateMany({ where: { id: { in: ids } }, data: { assignedToId: cleanerId } });
+  await db.clean.updateMany({ where: { id: { in: ids } }, data: { assignedToId: cleanerId, ...RESET_ARRIVAL } });
 
   await notify(
     db,
@@ -391,7 +392,7 @@ export async function deleteCleaner(id: string): Promise<ActionResult> {
     };
   }
 
-  await db.clean.updateMany({ where: { assignedToId: id }, data: { assignedToId: null } });
+  await db.clean.updateMany({ where: { assignedToId: id }, data: { assignedToId: null, ...RESET_ARRIVAL } });
   await db.user.delete({ where: { id } });
 
   await logAudit(db, {

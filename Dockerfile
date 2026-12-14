@@ -67,7 +67,11 @@ RUN PRISMA_VERSION="$(node -p "require('/tmp/package.json').devDependencies.pris
 FROM base AS runner
 WORKDIR /app
 
+# TZ: the app reads and shows times in the server's zone, and a container is
+# otherwise on UTC, which is an hour out in a British summer. Override it for a
+# server working somewhere else (see src/lib/region.ts).
 ENV NODE_ENV=production \
+    TZ=Europe/London \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0

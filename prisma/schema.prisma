@@ -348,8 +348,12 @@ enum NotificationKind {
   // needs keeping or removing (see src/lib/stayOn.ts).
   STAY_ON_CHECK
   // To staff: the assigned cleaner hasn't confirmed what time they'll arrive
-  // and the clean is now close (see checkUnconfirmedArrivals).
+  // and the clean is now close (see sendArrivalReminders).
   ARRIVAL_UNCONFIRMED
+  // To a cleaner: the day before, please say what time you will arrive.
+  ARRIVAL_REMINDER
+  // To a cleaner: the time you gave is nearly here, check in when you get there.
+  CHECK_IN_REMINDER
   // To staff: a property's health and safety check (gas safety, electrical
   // report...) is coming up for renewal, or has passed its date (see
   // PropertySafetyCheck and src/lib/safetyReminders.ts).
@@ -696,6 +700,10 @@ model Clean {
   // scheduler doesn't re-alert on every pass. Cleared alongside
   // plannedArrivalAt.
   arrivalReminderNotifiedAt DateTime?
+  // Set once the cleaner has been asked for their arrival time, and once they
+  // have been reminded to check in. Both cleared alongside plannedArrivalAt.
+  arrivalAskedAt            DateTime?
+  checkInRemindedAt         DateTime?
   createdAt                 DateTime              @default(now())
   updatedAt                 DateTime              @updatedAt
 

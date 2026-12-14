@@ -37,6 +37,8 @@ export type PushItem = {
   url?: string | null;
   // Notifications with the same tag replace each other on the device.
   tag?: string;
+  // How long the push service keeps trying if the phone is off.
+  ttlSeconds?: number;
 };
 
 export type PushResult = { delivered: number; removed: number };
@@ -70,7 +72,7 @@ export async function sendPushToUsers(db: ScopedPrismaClient, items: PushItem[])
             .sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, {
               // Hold it for up to 12 hours if the phone is off, then drop it:
               // an hours-old "new clean" is worse than none.
-              TTL: 12 * 60 * 60,
+              TTL: item.ttlSeconds ?? 12 * 60 * 60,
             })
             .then(() => {
               result.delivered += 1;

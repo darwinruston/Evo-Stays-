@@ -64,7 +64,12 @@ export async function confirmArrival(cleanId: string, formData: FormData): Promi
   const plannedArrivalAt = plannedArrivalFor(clean.scheduledFor, str(formData, "arrivalTime") ?? "");
   if (!plannedArrivalAt) return { error: "Enter the time you'll arrive." };
 
-  await db.clean.update({ where: { id: cleanId }, data: { plannedArrivalAt } });
+  const changed = plannedArrivalAt.getTime() !== clean.plannedArrivalAt?.getTime();
+  await db.clean.update({
+    where: { id: cleanId },
+    // A new time gets its own reminder to check in.
+    data: { plannedArrivalAt, ...(changed ? { checkInRemindedAt: null } : {}) },
+  });
   // The linen company plans its window around this time.
   await notify(db, await linenNoticesFor(db, clean, { ...clean, plannedArrivalAt }));
 

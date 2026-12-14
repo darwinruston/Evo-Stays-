@@ -1,7 +1,7 @@
 import { prisma, scopedDb } from "@/lib/prisma";
 import { runAllSyncs } from "@/lib/runAllSyncs";
 import { checkAtRiskTurnovers } from "@/lib/turnover";
-import { checkUnconfirmedArrivals } from "@/lib/arrival";
+import { sendArrivalReminders, sendCheckInReminders } from "@/lib/arrival";
 import { checkSafetyReminders } from "@/lib/safetyReminders";
 import { checkTaskReminders } from "@/lib/taskReminders";
 import { runForOrganization } from "@/lib/regionServer";
@@ -16,6 +16,9 @@ const TURNOVER_CHECK_INTERVAL_MS = 10 * 60_000;
 // First pass shortly after boot rather than waiting a full interval for
 // cleans to start appearing on a freshly (re)started server.
 const INITIAL_DELAY_MS = 60_000;
+// Every minute: "check in" is sent five minutes before a time, so the ten
+// minute pass would be too coarse for it.
+const CHECK_IN_INTERVAL_MS = 60_000;
 
 function intervalMs(): number {
   const raw = process.env.SYNC_INTERVAL_MINUTES;
@@ -51,7 +54,7 @@ export function startSyncScheduler(): void {
             await checkAtRiskTurnovers(scopedDb(org.id)).catch((err) => {
               console.error(`[turnover check] run failed for organisation ${org.id}:`, err);
             });
-            await checkUnconfirmedArrivals(scopedDb(org.id)).catch((err) => {
+            await sendArrivalReminders(scopedDb(org.id)).catch((err) => {
               console.error(`[arrival check] run failed for organisation ${org.id}:`, err);
             });
             await checkStayOnQuestions(scopedDb(org.id)).catch((err) => {
@@ -74,4 +77,20 @@ export function startSyncScheduler(): void {
   };
   setTimeout(checkTurnovers, INITIAL_DELAY_MS);
   setInterval(checkTurnovers, TURNOVER_CHECK_INTERVAL_MS);
+
+  const remindToCheckIn = () => {
+    prisma.organization
+      .findMany({ select: { id: true } })
+      .then(async (organizations) => {
+        for (const org of organizations) {
+          await runForOrganization(org.id, () => sendCheckInReminders(scopedDb(org.id))).catch((err) => {
+            console.error(`[check-in reminder] run failed for organisation ${org.id}:`, err);
+          });
+        }
+      })
+      .catch((err) => {
+        console.error("[check-in reminder] couldn't list organisations:", err);
+      });
+  };
+  setInterval(remindToCheckIn, CHECK_IN_INTERVAL_MS);
 }

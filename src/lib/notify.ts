@@ -8,6 +8,11 @@ import { pushConfigured, sendPushToUsers } from "@/lib/push";
 import { SYSTEM_USER_ID_PREFIX } from "@/lib/systemUser";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 
+// Only worth anything on the phone, there and then: no email, and dropped
+// rather than delivered late.
+const PHONE_ONLY: ReadonlySet<NotificationKind> = new Set(["CHECK_IN_REMINDER"]);
+const PHONE_ONLY_TTL_SECONDS = 30 * 60;
+
 export type NotificationInput = {
   userId: string;
   kind: NotificationKind;
@@ -46,7 +51,7 @@ export async function notify(db: ScopedPrismaClient, items: NotificationInput[])
         body: n.body ?? null,
         href: n.href ?? null,
       })),
-      select: { id: true, userId: true, title: true, body: true },
+      select: { id: true, userId: true, kind: true, title: true, body: true },
     });
   } catch (err) {
     console.error("[notify] couldn't record notifications:", err);
@@ -54,7 +59,10 @@ export async function notify(db: ScopedPrismaClient, items: NotificationInput[])
   }
 
   if (emailConfigured()) {
-    emailNotifications(db, created).catch((err) => {
+    emailNotifications(
+      db,
+      created.filter((n) => !PHONE_ONLY.has(n.kind)),
+    ).catch((err) => {
       console.error("[notify] couldn't send notification email:", err);
     });
   }
@@ -70,6 +78,7 @@ export async function notify(db: ScopedPrismaClient, items: NotificationInput[])
         body: n.body,
         url: `/notifications/${n.id}`,
         tag: n.id,
+        ttlSeconds: PHONE_ONLY.has(n.kind) ? PHONE_ONLY_TTL_SECONDS : undefined,
       })),
     ).catch((err) => {
       console.error("[notify] couldn't send push notifications:", err);
@@ -91,9 +100,10 @@ async function withoutHiddenCleans(db: ScopedPrismaClient, items: NotificationIn
   });
 }
 
-type RecordedNotification = { id: string; userId: string; title: string; body: string | null };
+type RecordedNotification = { id: string; userId: string; kind: NotificationKind; title: string; body: string | null };
 
 async function emailNotifications(db: ScopedPrismaClient, items: RecordedNotification[]): Promise<void> {
+  if (items.length === 0) return;
   const byUser = new Map<string, RecordedNotification[]>();
   for (const item of items) {
     const list = byUser.get(item.userId);

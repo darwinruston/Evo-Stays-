@@ -20,6 +20,8 @@ const SECTION_OF: Record<NotificationKind, NotificationSection> = {
   CLEAN_NEEDS_CLEANER: "cleans",
   TURNOVER_AT_RISK: "cleans",
   ARRIVAL_UNCONFIRMED: "cleans",
+  ARRIVAL_REMINDER: "cleans",
+  CHECK_IN_REMINDER: "cleans",
   LINEN_SCHEDULE_CHANGED: "cleans",
   STAY_ON_CHECK: "cleans",
   ALERTS_REMINDER: "cleans",
