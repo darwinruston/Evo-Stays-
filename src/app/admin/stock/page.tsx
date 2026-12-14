@@ -5,7 +5,7 @@ import { propertyDisplayName } from "@/lib/address";
 import { bandFromDb, isRunningLow } from "@/lib/stock";
 import { groupByStockZone } from "@/lib/stockZones";
 import { StockLevelIndicator } from "@/components/StockLevelIndicator";
-import { card } from "@/lib/ui";
+import { card, cardGrid, columnsGrid } from "@/lib/ui";
 import { getAreaView } from "@/lib/areas";
 
 export const metadata = { title: "Stock" };
@@ -80,7 +80,7 @@ export default async function StockOverviewPage() {
         {low.length === 0 ? (
           <p className="text-sm text-zinc-600">Nothing running low right now.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className={cardGrid}>
             {low.map((level) => (
               <li key={level.id}>
                 <Link
@@ -112,7 +112,7 @@ export default async function StockOverviewPage() {
             No property has stock levels set up yet. Add some from a property&apos;s own page.
           </p>
         ) : (
-          <div className="flex flex-col gap-6">
+          <div className={columnsGrid}>
             {propertyGroups.map(({ property, areaGroups, welcome: pack }) => (
               <div key={property.id} className="flex flex-col gap-2">
                 <Link

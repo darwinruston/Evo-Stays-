@@ -6,7 +6,7 @@ import { propertyDisplayName } from "@/lib/address";
 import { formatCurrency, formatHours, formatPeriod, defaultPeriodForCadence } from "@/lib/invoices";
 import { toIsoDate } from "@/lib/schedule";
 import { InvoicePeriodFields } from "@/components/InvoicePeriodFields";
-import { badge, button, card, inputCompact } from "@/lib/ui";
+import { badge, button, card, inputCompact, wideCardGrid } from "@/lib/ui";
 import { updateBillingCadence, runInvoiceGeneration, sendUnsentToXero } from "./actions";
 
 export const metadata = { title: "Invoices" };
@@ -217,7 +217,7 @@ export default async function InvoicesPage({
             {cleanerId || propertyId || clientId ? "No invoices match this filter." : "No invoices generated yet."}
           </p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className={wideCardGrid}>
             {invoices.map((inv) => (
               <li key={inv.id}>
                 <Link

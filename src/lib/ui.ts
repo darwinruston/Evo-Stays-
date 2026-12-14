@@ -70,3 +70,23 @@ const BADGE_TONES: Record<BadgeTone, string> = {
 export function badge(tone: BadgeTone = "neutral"): string {
   return `${BADGE_BASE} ${BADGE_TONES[tone]}`;
 }
+
+// Laying pages out on a wide screen. All of these are one column on a phone.
+// The grids go by the width of whatever holds them, not of the window, so
+// they also behave inside a half-width column.
+
+// Cards in a list, side by side once there is room for more than one.
+export const cardGrid =
+  "grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-2 [&>li>a]:h-full [&>li>div]:h-full";
+// The same for rows with more in them, such as cleans and invoices.
+export const wideCardGrid =
+  "grid grid-cols-[repeat(auto-fill,minmax(min(100%,30rem),1fr))] gap-2 [&>li>a]:h-full [&>li>div]:h-full";
+// Small cards, such as a property's stock items.
+export const tileGrid = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2";
+// Groups of things standing next to each other, such as the days of a week.
+export const columnsGrid = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] items-start gap-6";
+// Two columns of sections.
+export const splitColumns = "grid grid-cols-1 items-start gap-8 lg:grid-cols-2 [&>*]:min-w-0";
+// A form's fields in two columns. Anything wanting the full width takes
+// `lg:col-span-2`.
+export const formColumns = "grid grid-cols-1 items-start gap-x-8 gap-y-4 lg:grid-cols-2 [&>*]:min-w-0";

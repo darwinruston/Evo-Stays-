@@ -4,7 +4,7 @@ import { requirePlatformOwner } from "@/lib/authz";
 import { prisma, scopedDb } from "@/lib/prisma";
 import { formatDate, toIsoDate } from "@/lib/schedule";
 import { formatCurrency } from "@/lib/invoices";
-import { badge, button, card, inputCompact } from "@/lib/ui";
+import { badge, button, card, inputCompact, wideCardGrid, formColumns } from "@/lib/ui";
 import { SYSTEM_USER_ID_PREFIX } from "@/lib/systemUser";
 import { createOrganization, updateOrganizationPlan, setOrganizationSuspended } from "./actions";
 import { impersonateOrganization } from "@/app/impersonation/actions";
@@ -94,7 +94,7 @@ export default async function OrganizationsPage() {
         {organizations.length === 0 ? (
           <p className="text-sm text-zinc-600">None yet. Create the first one below.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className={wideCardGrid}>
             {organizations.map((org) => {
               const trial = org.trialEndsAt ? trialEndLabel(org.trialEndsAt, now) : null;
               return (
@@ -201,7 +201,7 @@ export default async function OrganizationsPage() {
           Creates the company and its first admin login together. That admin can then add their
           own staff, clients and properties from here on.
         </p>
-        <ActionForm action={createOrganization} className="flex max-w-lg flex-col gap-4">
+        <ActionForm action={createOrganization} className={formColumns}>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="orgName" className="text-sm font-medium">
               Organisation name
@@ -209,7 +209,7 @@ export default async function OrganizationsPage() {
             <input id="orgName" name="orgName" required placeholder="e.g. Coastal Lets Ltd" className={inputCompact} />
           </div>
 
-          <div className="flex flex-col gap-1.5 border-t border-black/5 pt-4">
+          <div className="flex flex-col gap-1.5 border-t border-black/5 pt-4 lg:col-span-2">
             <p className="text-sm font-medium">First admin login</p>
           </div>
 
@@ -242,7 +242,7 @@ export default async function OrganizationsPage() {
             <p className="text-xs text-zinc-500">At least 8 characters.</p>
           </div>
 
-          <div>
+          <div className="lg:col-span-2">
             <PendingButton className={button("primary", "sm")}>
               Create organisation
             </PendingButton>

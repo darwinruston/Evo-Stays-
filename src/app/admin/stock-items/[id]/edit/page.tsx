@@ -20,7 +20,7 @@ export default async function EditStockItemPage({ params }: { params: Promise<{ 
   if (!item) notFound();
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-8">
       <div>
         <Link href="/admin/stock-items" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Stock items
@@ -35,7 +35,7 @@ export default async function EditStockItemPage({ params }: { params: Promise<{ 
         </div>
       </div>
 
-      <ActionForm action={updateStockItem.bind(null, item.id)} className="flex max-w-lg flex-col gap-4">
+      <ActionForm action={updateStockItem.bind(null, item.id)} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="name" className="text-sm font-medium">
             Name

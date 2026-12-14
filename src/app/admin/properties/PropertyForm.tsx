@@ -5,7 +5,7 @@ import { parseAccessCodes, parseAccessOptions } from "@/lib/accessOptions";
 import { AccessFields } from "@/components/AccessFields";
 import { PROPERTY_TYPE_LABELS } from "@/lib/accessOptions";
 import { MANAGEMENT_HINTS, MANAGEMENT_TYPES, managementLabel } from "@/lib/safetyChecks";
-import { button, inputCompact } from "@/lib/ui";
+import { button, inputCompact, formColumns } from "@/lib/ui";
 import { AREA_MAX } from "@/lib/areas.shared";
 
 type PropertyFields = {
@@ -58,7 +58,7 @@ export function PropertyForm({
   const selected = parseAccessOptions(property?.accessOptions);
 
   return (
-    <ActionForm action={action} className="flex max-w-lg flex-col gap-4">
+    <ActionForm action={action} className={formColumns}>
       {property ? (
         <input type="hidden" name="clientId" value={property.clientId} />
       ) : (
@@ -271,7 +271,9 @@ export function PropertyForm({
         </p>
       </div>
 
-      <AccessFields selected={selected} codes={parseAccessCodes(property?.accessCodes)} />
+      <div className="lg:col-span-2">
+        <AccessFields selected={selected} codes={parseAccessCodes(property?.accessCodes)} />
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="accessNotes" className="text-sm font-medium">
@@ -342,7 +344,7 @@ export function PropertyForm({
         </div>
       )}
 
-      <div>
+      <div className="lg:col-span-2">
         <PendingButton className={button("primary", "sm")}>
           {submitLabel}
         </PendingButton>

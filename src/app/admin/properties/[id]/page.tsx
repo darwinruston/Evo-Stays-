@@ -23,7 +23,7 @@ import { AddAllStockForm } from "@/components/AddAllStockForm";
 import { groupByStockZone, sortByStockZone, stockZoneFor } from "@/lib/stockZones";
 import { formatCurrency, formatHours, formatPeriod } from "@/lib/invoices";
 import { formatDate, formatScheduledFor } from "@/lib/schedule";
-import { badge, button, card, inputCompact } from "@/lib/ui";
+import { badge, button, card, inputCompact, splitColumns, tileGrid, cardGrid } from "@/lib/ui";
 import {
   addPropertyPhotos,
   setPrimaryPhoto,
@@ -366,298 +366,308 @@ export default async function PropertyDetailPage({
       </nav>
 
       {tab === "overview" && (
-        <div className="flex max-w-3xl flex-col gap-8">
-      <PropertyDetails property={property} />
+        <div className={splitColumns}>
+      <div className="flex flex-col gap-8">
+        <PropertyDetails property={property} />
 
-      <PropertyAmenitiesSection
-        property={property}
-        source={
-          property.pmsListingId && property.client.pmsProvider && getPmsAdapter(property.client.pmsProvider).fetchAmenities
-            ? getPmsAdapter(property.client.pmsProvider).displayName
-            : null
-        }
-        save={saveAmenities.bind(null, property.id)}
-        refresh={refreshAmenities.bind(null, property.id)}
-        result={amenitiesResult}
-      />
+        <PropertyAmenitiesSection
+          property={property}
+          source={
+            property.pmsListingId && property.client.pmsProvider && getPmsAdapter(property.client.pmsProvider).fetchAmenities
+              ? getPmsAdapter(property.client.pmsProvider).displayName
+              : null
+          }
+          save={saveAmenities.bind(null, property.id)}
+          refresh={refreshAmenities.bind(null, property.id)}
+          result={amenitiesResult}
+        />
+      </div>
 
-      {/* Up top, straight after the property itself -- who's actually
-          designated here is the other thing worth knowing before anything
-          else on the page. */}
-      <section className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-          Cleaners{" "}
-          <span className="text-sm font-normal text-zinc-500">({property.designatedCleaners.length})</span>
-          <InfoTooltip text="Cleaners designated as the regular/preferred worker for this property. A new clean here is offered to this pool first, before falling back to auto-assign's wider scoring." />
-        </h2>
-        {property.designatedCleaners.length > 0 ? (
-          // Compact pills, same treatment as Access above -- a name is all
-          // there is to show here, so a full-width card per cleaner was a
-          // lot of empty space for one word.
-          <div className="flex flex-wrap gap-1.5">
-            {property.designatedCleaners.map((dc) => (
-              <Link
-                key={dc.id}
-                href={`/admin/cleaners/${dc.cleaner.id}`}
-                className={`${badge("neutral")} transition-colors hover:bg-black/10`}
-              >
-                {dc.cleaner.name}
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-zinc-500">
-            No cleaner designated yet, set one from the{" "}
-            <Link href="/admin/team" className="underline underline-offset-2">
-              Team
-            </Link>{" "}
-            page.
-          </p>
-        )}
-      </section>
-      {/* An open problem here (especially one marked "before next guests")
-          is the next most important thing worth seeing on arrival. */}
-      <section id="issues" className="flex flex-col gap-3 scroll-mt-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-            Open issues <span className="text-sm font-normal text-zinc-500">({openIssues.length})</span>
-            <InfoTooltip text="Problems reported here and not yet resolved: damage, repairs, missing items, lost property. Cleaners report them from the clean they're on; staff can log one too." />
-          </h2>
-          <div className="flex items-center gap-3">
-            {issueCount > openIssues.length && (
-              <Link
-                href={`/admin/issues?view=all&propertyId=${property.id}`}
-                className="text-sm text-zinc-500 hover:text-zinc-900"
-              >
-                All issues ({issueCount})
-              </Link>
-            )}
-            <Link href={`/admin/issues/new?propertyId=${property.id}`} className={button("secondary", "sm")}>
-              Log an issue
-            </Link>
-          </div>
-        </div>
-        {openIssues.length > 0 ? (
-          <IssueList
-            issues={sortIssuesByUrgency(openIssues).map((i) => toIssueRow(i, i.reportedBy?.name))}
-            hrefFor={(issueId) => `/admin/issues/${issueId}`}
-          />
-        ) : (
-          <p className="text-sm text-zinc-500">Nothing reported that still needs dealing with.</p>
-        )}
-      </section>
-      {modules.laundry && laundryOut.length > 0 && (
+      <div className="flex flex-col gap-8">
+        {/* Up top, straight after the property itself -- who's actually
+            designated here is the other thing worth knowing before anything
+            else on the page. */}
         <section className="flex flex-col gap-3">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-            Out for laundry{" "}
-            <span className="text-sm font-normal text-zinc-500">({laundryOut.length})</span>
-            <InfoTooltip text="Linen from this property that's out with the laundry company. Mark it returned once it's back and it drops off this list on its own, so this only ever shows what's actually still out." />
+            Cleaners{" "}
+            <span className="text-sm font-normal text-zinc-500">({property.designatedCleaners.length})</span>
+            <InfoTooltip text="Cleaners designated as the regular/preferred worker for this property. A new clean here is offered to this pool first, before falling back to auto-assign's wider scoring." />
           </h2>
-          <ul className="flex flex-col gap-2">
-            {laundryOut.map((load) => {
-              const otherProperties = [
-                ...new Set(
-                  load.logs
-                    .map((l) => l.clean.property)
-                    .filter((p) => p.id !== property.id)
-                    .map((p) => propertyDisplayName(p)),
-                ),
-              ];
-              return (
-                <li key={load.id} className={card("flex items-center gap-4 p-4")}>
-                  <Link href={`/admin/laundry/${load.id}`} className="flex min-w-0 flex-1 items-center gap-4">
-                    {load.receiptPath && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={`/api/laundry-photos/${load.receiptPath}`}
-                        alt="Laundry ticket"
-                        className="h-14 w-14 shrink-0 rounded-md object-cover"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        {load.cost !== null ? `${formatCurrency(load.cost)} · ` : ""}
-                        {load.facility.name}
-                      </p>
-                      <p className="truncate text-sm text-zinc-500">
-                        {formatDate(load.createdAt)} · logged by {load.recordedBy.name}
-                        {otherProperties.length > 0 && ` · also covers ${otherProperties.join(", ")}`}
-                      </p>
-                    </div>
-                  </Link>
-                  <form action={setLaundryLoadCollected.bind(null, load.id, property.id, true)}>
-                    <PendingButton className={button("secondary", "sm")}>
-                      Mark as returned
-                    </PendingButton>
-                  </form>
-                </li>
-              );
-            })}
-          </ul>
+          {property.designatedCleaners.length > 0 ? (
+            // Compact pills, same treatment as Access above -- a name is all
+            // there is to show here, so a full-width card per cleaner was a
+            // lot of empty space for one word.
+            <div className="flex flex-wrap gap-1.5">
+              {property.designatedCleaners.map((dc) => (
+                <Link
+                  key={dc.id}
+                  href={`/admin/cleaners/${dc.cleaner.id}`}
+                  className={`${badge("neutral")} transition-colors hover:bg-black/10`}
+                >
+                  {dc.cleaner.name}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-500">
+              No cleaner designated yet, set one from the{" "}
+              <Link href="/admin/team" className="underline underline-offset-2">
+                Team
+              </Link>{" "}
+              page.
+            </p>
+          )}
         </section>
-      )}
+        {/* An open problem here (especially one marked "before next guests")
+            is the next most important thing worth seeing on arrival. */}
+        <section id="issues" className="flex flex-col gap-3 scroll-mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+              Open issues <span className="text-sm font-normal text-zinc-500">({openIssues.length})</span>
+              <InfoTooltip text="Problems reported here and not yet resolved: damage, repairs, missing items, lost property. Cleaners report them from the clean they're on; staff can log one too." />
+            </h2>
+            <div className="flex items-center gap-3">
+              {issueCount > openIssues.length && (
+                <Link
+                  href={`/admin/issues?view=all&propertyId=${property.id}`}
+                  className="text-sm text-zinc-500 hover:text-zinc-900"
+                >
+                  All issues ({issueCount})
+                </Link>
+              )}
+              <Link href={`/admin/issues/new?propertyId=${property.id}`} className={button("secondary", "sm")}>
+                Log an issue
+              </Link>
+            </div>
+          </div>
+          {openIssues.length > 0 ? (
+            <IssueList
+              issues={sortIssuesByUrgency(openIssues).map((i) => toIssueRow(i, i.reportedBy?.name))}
+              hrefFor={(issueId) => `/admin/issues/${issueId}`}
+            />
+          ) : (
+            <p className="text-sm text-zinc-500">Nothing reported that still needs dealing with.</p>
+          )}
+        </section>
+        {modules.laundry && laundryOut.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+              Out for laundry{" "}
+              <span className="text-sm font-normal text-zinc-500">({laundryOut.length})</span>
+              <InfoTooltip text="Linen from this property that's out with the laundry company. Mark it returned once it's back and it drops off this list on its own, so this only ever shows what's actually still out." />
+            </h2>
+            <ul className="flex flex-col gap-2">
+              {laundryOut.map((load) => {
+                const otherProperties = [
+                  ...new Set(
+                    load.logs
+                      .map((l) => l.clean.property)
+                      .filter((p) => p.id !== property.id)
+                      .map((p) => propertyDisplayName(p)),
+                  ),
+                ];
+                return (
+                  <li key={load.id} className={card("flex items-center gap-4 p-4")}>
+                    <Link href={`/admin/laundry/${load.id}`} className="flex min-w-0 flex-1 items-center gap-4">
+                      {load.receiptPath && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={`/api/laundry-photos/${load.receiptPath}`}
+                          alt="Laundry ticket"
+                          className="h-14 w-14 shrink-0 rounded-md object-cover"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-medium">
+                          {load.cost !== null ? `${formatCurrency(load.cost)} · ` : ""}
+                          {load.facility.name}
+                        </p>
+                        <p className="truncate text-sm text-zinc-500">
+                          {formatDate(load.createdAt)} · logged by {load.recordedBy.name}
+                          {otherProperties.length > 0 && ` · also covers ${otherProperties.join(", ")}`}
+                        </p>
+                      </div>
+                    </Link>
+                    <form action={setLaundryLoadCollected.bind(null, load.id, property.id, true)}>
+                      <PendingButton className={button("secondary", "sm")}>
+                        Mark as returned
+                      </PendingButton>
+                    </form>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
         </div>
       )}
 
       {tab === "checklist" && (
-        <div className="flex flex-col gap-8">
-      <section className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-          Cleaning checklist{" "}
-          <span className="text-sm font-normal text-zinc-500">
-            ({property.checklistItems.length} extra {property.checklistItems.length === 1 ? "item" : "items"})
-          </span>
-          <InfoTooltip text="Every property gets the standard turnover checklist. Add anything particular to this one (a hot tub, a garden, a quirk of the boiler) and cleaners see it marked on their checklist here. Use a standard room (Kitchen, Bathroom…) to add to that card, or any other name for a card of its own." />
-        </h2>
+        <div
+          className={
+            modules.stock ? "grid grid-cols-1 items-start gap-8 xl:grid-cols-2 [&>*]:min-w-0" : "flex flex-col gap-8"
+          }
+        >
+      <div className="flex flex-col gap-8">
+        <section className="flex flex-col gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+            Cleaning checklist{" "}
+            <span className="text-sm font-normal text-zinc-500">
+              ({property.checklistItems.length} extra {property.checklistItems.length === 1 ? "item" : "items"})
+            </span>
+            <InfoTooltip text="Every property gets the standard turnover checklist. Add anything particular to this one (a hot tub, a garden, a quirk of the boiler) and cleaners see it marked on their checklist here. Use a standard room (Kitchen, Bathroom…) to add to that card, or any other name for a card of its own." />
+          </h2>
 
-        {property.checklistItems.length > 0 && (
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {property.checklistItems.map((item) => (
-              <li key={item.id} className={card("flex items-start justify-between gap-2 p-3")}>
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <p className="text-xs text-zinc-500">{item.room}</p>
-                  <p className="text-sm">{item.text}</p>
+          {property.checklistItems.length > 0 && (
+            <ul className={tileGrid}>
+              {property.checklistItems.map((item) => (
+                <li key={item.id} className={card("flex items-start justify-between gap-2 p-3")}>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <p className="text-xs text-zinc-500">{item.room}</p>
+                    <p className="text-sm">{item.text}</p>
+                  </div>
+                  <form action={removePropertyChecklistItem.bind(null, property.id, item.id)}>
+                    <PendingButton
+                      aria-label={`Remove ${item.text}`}
+                      className="text-xs text-zinc-400 hover:text-red-600"
+                    >
+                      ✕
+                    </PendingButton>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex flex-wrap items-center gap-4">
+            <details className="group">
+              <summary
+                className={`${button("secondary", "sm")} inline-flex w-fit cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden`}
+              >
+                + Add item
+              </summary>
+              <ActionForm
+                action={addPropertyChecklistItem.bind(null, property.id)}
+                className={card("mt-3 flex flex-wrap items-end gap-3 p-4")}
+              >
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="checklistRoom" className="text-sm font-medium">
+                    Room
+                  </label>
+                  <input
+                    id="checklistRoom"
+                    name="room"
+                    required
+                    maxLength={CHECKLIST_ROOM_MAX}
+                    list="checklistRooms"
+                    placeholder="e.g. Kitchen, Hot tub"
+                    className={`${inputCompact} w-44`}
+                  />
+                  {/* Suggests the standard rooms plus any this property already
+                      uses, so additions land in an existing card by default. */}
+                  <datalist id="checklistRooms">
+                    {[...new Set([...STANDARD_ROOMS, ...property.checklistItems.map((i) => i.room)])].map((room) => (
+                      <option key={room} value={room} />
+                    ))}
+                  </datalist>
                 </div>
-                <form action={removePropertyChecklistItem.bind(null, property.id, item.id)}>
-                  <PendingButton
-                    aria-label={`Remove ${item.text}`}
-                    className="text-xs text-zinc-400 hover:text-red-600"
-                  >
-                    ✕
-                  </PendingButton>
-                </form>
-              </li>
-            ))}
-          </ul>
-        )}
+                <div className="flex min-w-48 flex-1 flex-col gap-1.5">
+                  <label htmlFor="checklistText" className="text-sm font-medium">
+                    What needs doing
+                  </label>
+                  <input
+                    id="checklistText"
+                    name="text"
+                    required
+                    maxLength={CHECKLIST_TEXT_MAX}
+                    placeholder="e.g. Check hot tub chemicals, cover back on"
+                    className={inputCompact}
+                  />
+                </div>
+                <PendingButton className={button("primary", "sm")}>
+                  Add
+                </PendingButton>
+              </ActionForm>
+            </details>
 
-        <div className="flex flex-wrap items-center gap-4">
+            <details className="w-fit">
+              <summary className="cursor-pointer text-xs text-zinc-500 underline decoration-dotted decoration-zinc-300 underline-offset-2 hover:text-zinc-700">
+                Preview what cleaners see
+              </summary>
+              {/* Wider than the cleaner's own phone-first max-w-md -- this is
+                  the one place CleaningChecklist actually gets to use its
+                  grid columns instead of stacking into one long list. */}
+              <div className="mt-2 max-w-3xl">
+                <CleaningChecklist extras={property.checklistItems} noDishwasher={knownNoDishwasher(property)} />
+              </div>
+            </details>
+          </div>
+        </section>
+        <section className="flex flex-col gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+            Welcome pack{" "}
+            <span className="text-sm font-normal text-zinc-500">({property.welcomeItems.length})</span>
+            <InfoTooltip text="What gets set out for each guest here, separate from stock. Cleaners record a level for each item on every visit, the same as stock, and can add to or take from the list. Their changes show in Activity." />
+          </h2>
+          <WelcomePackEditor
+            grid
+            items={property.welcomeItems}
+            add={addWelcomeItem.bind(null, property.id)}
+            remove={removeWelcomeItem.bind(null, property.id)}
+            setLevel={setWelcomeLevel.bind(null, property.id)}
+          />
+        </section>
+        <section className="flex flex-col gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+            Extra questions{" "}
+            <span className="text-sm font-normal text-zinc-500">({property.questions.length})</span>
+            <InfoTooltip text="Yes or no questions the cleaner answers before checking out, only at this property. For example, “Was the welcome pack left out?”. Their answers are kept with the visit." />
+          </h2>
+
+          {property.questions.length > 0 && (
+            <ul className={tileGrid}>
+              {property.questions.map((q) => (
+                <li key={q.id} className={card("flex items-start justify-between gap-2 p-3")}>
+                  <p className="min-w-0 text-sm [overflow-wrap:anywhere]">{q.text}</p>
+                  <form action={removePropertyQuestion.bind(null, property.id, q.id)}>
+                    <PendingButton aria-label={`Remove ${q.text}`} className="text-xs text-zinc-400 hover:text-red-600">
+                      ✕
+                    </PendingButton>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+
           <details className="group">
             <summary
               className={`${button("secondary", "sm")} inline-flex w-fit cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden`}
             >
-              + Add item
+              + Add question
             </summary>
             <ActionForm
-              action={addPropertyChecklistItem.bind(null, property.id)}
+              action={addPropertyQuestion.bind(null, property.id)}
               className={card("mt-3 flex flex-wrap items-end gap-3 p-4")}
             >
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="checklistRoom" className="text-sm font-medium">
-                  Room
-                </label>
-                <input
-                  id="checklistRoom"
-                  name="room"
-                  required
-                  maxLength={CHECKLIST_ROOM_MAX}
-                  list="checklistRooms"
-                  placeholder="e.g. Kitchen, Hot tub"
-                  className={`${inputCompact} w-44`}
-                />
-                {/* Suggests the standard rooms plus any this property already
-                    uses, so additions land in an existing card by default. */}
-                <datalist id="checklistRooms">
-                  {[...new Set([...STANDARD_ROOMS, ...property.checklistItems.map((i) => i.room)])].map((room) => (
-                    <option key={room} value={room} />
-                  ))}
-                </datalist>
-              </div>
               <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-                <label htmlFor="checklistText" className="text-sm font-medium">
-                  What needs doing
+                <label htmlFor="propertyQuestion" className="text-sm font-medium">
+                  Question
                 </label>
                 <input
-                  id="checklistText"
+                  id="propertyQuestion"
                   name="text"
                   required
-                  maxLength={CHECKLIST_TEXT_MAX}
-                  placeholder="e.g. Check hot tub chemicals, cover back on"
+                  maxLength={QUESTION_MAX}
+                  placeholder="e.g. Was the welcome pack left out?"
                   className={inputCompact}
                 />
               </div>
-              <PendingButton className={button("primary", "sm")}>
-                Add
-              </PendingButton>
+              <PendingButton className={button("primary", "sm")}>Add</PendingButton>
             </ActionForm>
           </details>
-
-          <details className="w-fit">
-            <summary className="cursor-pointer text-xs text-zinc-500 underline decoration-dotted decoration-zinc-300 underline-offset-2 hover:text-zinc-700">
-              Preview what cleaners see
-            </summary>
-            {/* Wider than the cleaner's own phone-first max-w-md -- this is
-                the one place CleaningChecklist actually gets to use its
-                grid columns instead of stacking into one long list. */}
-            <div className="mt-2 max-w-3xl">
-              <CleaningChecklist extras={property.checklistItems} noDishwasher={knownNoDishwasher(property)} />
-            </div>
-          </details>
-        </div>
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-          Welcome pack{" "}
-          <span className="text-sm font-normal text-zinc-500">({property.welcomeItems.length})</span>
-          <InfoTooltip text="What gets set out for each guest here, separate from stock. Cleaners record a level for each item on every visit, the same as stock, and can add to or take from the list. Their changes show in Activity." />
-        </h2>
-        <WelcomePackEditor
-          grid
-          items={property.welcomeItems}
-          add={addWelcomeItem.bind(null, property.id)}
-          remove={removeWelcomeItem.bind(null, property.id)}
-          setLevel={setWelcomeLevel.bind(null, property.id)}
-        />
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-          Extra questions{" "}
-          <span className="text-sm font-normal text-zinc-500">({property.questions.length})</span>
-          <InfoTooltip text="Yes or no questions the cleaner answers before checking out, only at this property. For example, “Was the welcome pack left out?”. Their answers are kept with the visit." />
-        </h2>
-
-        {property.questions.length > 0 && (
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {property.questions.map((q) => (
-              <li key={q.id} className={card("flex items-start justify-between gap-2 p-3")}>
-                <p className="min-w-0 text-sm [overflow-wrap:anywhere]">{q.text}</p>
-                <form action={removePropertyQuestion.bind(null, property.id, q.id)}>
-                  <PendingButton aria-label={`Remove ${q.text}`} className="text-xs text-zinc-400 hover:text-red-600">
-                    ✕
-                  </PendingButton>
-                </form>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <details className="group">
-          <summary
-            className={`${button("secondary", "sm")} inline-flex w-fit cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden`}
-          >
-            + Add question
-          </summary>
-          <ActionForm
-            action={addPropertyQuestion.bind(null, property.id)}
-            className={card("mt-3 flex flex-wrap items-end gap-3 p-4")}
-          >
-            <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-              <label htmlFor="propertyQuestion" className="text-sm font-medium">
-                Question
-              </label>
-              <input
-                id="propertyQuestion"
-                name="text"
-                required
-                maxLength={QUESTION_MAX}
-                placeholder="e.g. Was the welcome pack left out?"
-                className={inputCompact}
-              />
-            </div>
-            <PendingButton className={button("primary", "sm")}>Add</PendingButton>
-          </ActionForm>
-        </details>
-      </section>
+        </section>
+      </div>
       {modules.stock && (
       <section className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
@@ -672,7 +682,7 @@ export default async function PropertyDetailPage({
                 {group.zone ? group.zone.name : "Other"}
               </h3>
             )}
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className={tileGrid}>
             {group.rows.map((level) => (
               <li key={level.id} className={card("flex flex-col gap-2 p-3")}>
                 <div className="flex items-center justify-between gap-2">
@@ -764,7 +774,7 @@ export default async function PropertyDetailPage({
                 : "Every check here has a date recorded. You will be reminded before each one is due."}
             </p>
           </section>
-          <ul className="flex flex-col gap-3">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,28rem),1fr))] items-start gap-3">
             {safetyEntries.map(({ entry, state, days }) => (
               <SafetyCheckCard
                 key={entry.ref}
@@ -809,7 +819,7 @@ export default async function PropertyDetailPage({
         </div>
 
         {property.images.length > 0 && (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {property.images.map((img) => (
               <li key={img.id} className={card("overflow-hidden")}>
                 <SafeImage
@@ -875,7 +885,7 @@ export default async function PropertyDetailPage({
       )}
 
       {tab === "billing" && (
-        <div className="flex flex-col gap-8">
+        <div className={splitColumns}>
       <section className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
           Billing
@@ -952,7 +962,7 @@ export default async function PropertyDetailPage({
         </h2>
 
         {property.invoices.length > 0 ? (
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className={cardGrid}>
             {property.invoices.map((inv) => (
               <li key={inv.id}>
                 <Link
@@ -991,7 +1001,7 @@ export default async function PropertyDetailPage({
       )}
 
       {tab === "syncing" && (
-        <div className="flex flex-col gap-8">
+        <div className={splitColumns}>
       {/* Fully hidden once a PMS listing is linked and there's nothing left
           to clean up -- a PMS listing already aggregates every channel, so
           running both at once only risks a duplicate clean for the same

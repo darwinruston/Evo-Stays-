@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import type { InviteResult } from "@/lib/invites";
 import { InviteLinkCard } from "@/components/InviteLinkCard";
-import { button, card } from "@/lib/ui";
+import { button, card, cardGrid } from "@/lib/ui";
 
 // People who have been invited but not yet chosen a password, each with a way
 // to make them a new link.
@@ -32,10 +32,10 @@ export function PendingInvites({
   }
 
   return (
-    <div className="flex max-w-2xl flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {made && <InviteLinkCard key={made.link} link={made.link} name={made.name} onDone={() => setMade(null)} />}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <ul className="flex flex-col gap-2">
+      <ul className={cardGrid}>
         {people.map((p) => (
           <li key={p.id} className={card("flex flex-wrap items-center justify-between gap-3 p-4")}>
             <div className="min-w-0">

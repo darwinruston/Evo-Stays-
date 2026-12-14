@@ -9,7 +9,7 @@ import { TickAll } from "@/components/TickAll";
 import { AMENITY_COLUMNS, propertiesBlocked, propertiesWithout } from "@/lib/stockApply";
 import { stockNeedsLabel } from "@/lib/stockNeeds";
 import { STOCK_BANDS, STOCK_BAND_LABELS } from "@/lib/stock";
-import { button, card, inputCompact } from "@/lib/ui";
+import { button, card, inputCompact, cardGrid } from "@/lib/ui";
 import { applyStockItem } from "../../actions";
 
 export const metadata = { title: "Add to properties" };
@@ -40,7 +40,7 @@ export default async function ApplyStockItemPage({ params }: { params: Promise<{
   const needs = stockNeedsLabel(item.name);
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <Link href="/admin/stock-items" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Stock items
@@ -57,7 +57,7 @@ export default async function ApplyStockItemPage({ params }: { params: Promise<{
       ) : (
         <ActionForm action={applyStockItem.bind(null, item.id)} className="flex flex-col gap-4">
           <TickAll name="propertyId" />
-          <ul className="flex flex-col gap-2">
+          <ul className={cardGrid}>
             {missing.map((p) => (
               <li key={p.id}>
                 <label className={card("flex cursor-pointer items-center gap-3 p-3")}>
@@ -91,7 +91,7 @@ export default async function ApplyStockItemPage({ params }: { params: Promise<{
           <h2 className="text-sm font-medium text-zinc-500">
             Needs {needs} ticked under Amenities ({blocked.length})
           </h2>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-wrap gap-x-5 gap-y-1.5">
             {blocked.map((p) => (
               <li key={p.id} className="text-sm">
                 <Link href={`/admin/properties/${p.id}`} className="underline decoration-zinc-300 underline-offset-2 hover:text-zinc-900">

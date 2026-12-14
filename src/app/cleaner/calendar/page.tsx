@@ -98,107 +98,111 @@ export default async function CleanerCalendarPage({
         </Link>
       </div>
 
-      <div>
-        <div className="grid grid-cols-7 text-center text-xs text-zinc-500">
-          {WEEKDAY_LABELS.map((d) => (
-            <div key={d} className="py-1">
-              {d}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
+        <div>
+          <div>
+            <div className="grid grid-cols-7 text-center text-xs text-zinc-500">
+              {WEEKDAY_LABELS.map((d) => (
+                <div key={d} className="py-1">
+                  {d}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7 gap-1">
-          {grid.map(({ date, iso, inCurrentMonth }) => {
-            const dayCleans = byDay.get(iso) ?? [];
-            const isToday = iso === todayIso;
-            const isSelected = iso === selectedIso;
-            const isBlocked = blockedByDay.has(iso);
-            return (
-              <Link
-                key={iso}
-                href={`/cleaner/calendar?month=${monthParam(year, monthIndex0)}&day=${iso}`}
-                className={
-                  "flex aspect-square flex-col items-center justify-center gap-0.5 rounded-lg border text-sm transition-colors " +
-                  (isSelected
-                    ? "border-teal-700 bg-teal-700 text-white"
-                    : isToday
-                      ? "border-black/25 font-medium"
-                      : isBlocked
-                        ? "border-black/[0.06] bg-black/[0.04] text-zinc-400"
-                        : "border-black/[0.06]") +
-                  (inCurrentMonth ? "" : " opacity-30")
-                }
-              >
-                <span>{date.getDate()}</span>
-                {dayCleans.length > 0 ? (
-                  <span
-                    className={"h-1.5 w-1.5 rounded-full " + (isSelected ? "bg-white" : "bg-teal-600")}
-                  />
-                ) : (
-                  isBlocked && (
-                    <span
-                      className={"h-1.5 w-1.5 rounded-full " + (isSelected ? "bg-white/60" : "bg-zinc-400")}
-                    />
-                  )
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-zinc-500">{selectedDateLabel}</h2>
-        {selected.length === 0 ? (
-          <p className="text-sm text-zinc-600">Nothing scheduled this day.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {selected.map((c) => (
-              <li key={c.id}>
-                <Link
-                  href={`/cleaner/cleans/${c.id}?from=calendar&month=${monthParam(year, monthIndex0)}&day=${selectedIso}`}
-                  className="flex flex-col gap-1 rounded-lg border border-black/[0.06] bg-surface p-3.5 transition-colors hover:border-black/10"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-medium">{propertyDisplayName(c.property)}</span>
-                    <span className="shrink-0 text-xs text-zinc-500">
-                      {CLEAN_STATUS_LABELS[c.status]}
-                    </span>
-                  </div>
-                  <span className="text-sm text-zinc-600">
-                    {formatScheduledForWithDay(c.scheduledFor!)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {selectedBlocked ? (
-          <div className={card("flex items-center justify-between gap-3 p-3.5")}>
-            <p className="text-sm text-zinc-600">
-              You&apos;ve marked this day unavailable.
-              {stillToDo > 0 &&
-                ` Your ${stillToDo === 1 ? "clean stays" : "cleans stay"} on your list until the office moves ${stillToDo === 1 ? "it" : "them"}.`}
-            </p>
-            <form action={unblockDay.bind(null, selectedBlocked.id)}>
-              <PendingButton className={button("secondary", "sm")}>
-                Unblock
-              </PendingButton>
-            </form>
+            <div className="grid grid-cols-7 gap-1">
+              {grid.map(({ date, iso, inCurrentMonth }) => {
+                const dayCleans = byDay.get(iso) ?? [];
+                const isToday = iso === todayIso;
+                const isSelected = iso === selectedIso;
+                const isBlocked = blockedByDay.has(iso);
+                return (
+                  <Link
+                    key={iso}
+                    href={`/cleaner/calendar?month=${monthParam(year, monthIndex0)}&day=${iso}`}
+                    className={
+                      "flex aspect-square flex-col items-center justify-center gap-0.5 rounded-lg border text-sm transition-colors " +
+                      (isSelected
+                        ? "border-teal-700 bg-teal-700 text-white"
+                        : isToday
+                          ? "border-black/25 font-medium"
+                          : isBlocked
+                            ? "border-black/[0.06] bg-black/[0.04] text-zinc-400"
+                            : "border-black/[0.06]") +
+                      (inCurrentMonth ? "" : " opacity-30")
+                    }
+                  >
+                    <span>{date.getDate()}</span>
+                    {dayCleans.length > 0 ? (
+                      <span
+                        className={"h-1.5 w-1.5 rounded-full " + (isSelected ? "bg-white" : "bg-teal-600")}
+                      />
+                    ) : (
+                      isBlocked && (
+                        <span
+                          className={"h-1.5 w-1.5 rounded-full " + (isSelected ? "bg-white/60" : "bg-zinc-400")}
+                        />
+                      )
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
           </div>
-        ) : (
-          <ActionForm action={blockDay} className="flex flex-col items-start gap-2">
-            <input type="hidden" name="date" value={selectedIso} />
-            {stillToDo > 0 && (
-              <p className="text-xs text-zinc-500">
-                You have {stillToDo === 1 ? "a clean" : "cleans"} this day. If you block it, the office is told.
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-zinc-500">{selectedDateLabel}</h2>
+          {selected.length === 0 ? (
+            <p className="text-sm text-zinc-600">Nothing scheduled this day.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {selected.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    href={`/cleaner/cleans/${c.id}?from=calendar&month=${monthParam(year, monthIndex0)}&day=${selectedIso}`}
+                    className="flex flex-col gap-1 rounded-lg border border-black/[0.06] bg-surface p-3.5 transition-colors hover:border-black/10"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-medium">{propertyDisplayName(c.property)}</span>
+                      <span className="shrink-0 text-xs text-zinc-500">
+                        {CLEAN_STATUS_LABELS[c.status]}
+                      </span>
+                    </div>
+                    <span className="text-sm text-zinc-600">
+                      {formatScheduledForWithDay(c.scheduledFor!)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {selectedBlocked ? (
+            <div className={card("flex items-center justify-between gap-3 p-3.5")}>
+              <p className="text-sm text-zinc-600">
+                You&apos;ve marked this day unavailable.
+                {stillToDo > 0 &&
+                  ` Your ${stillToDo === 1 ? "clean stays" : "cleans stay"} on your list until the office moves ${stillToDo === 1 ? "it" : "them"}.`}
               </p>
-            )}
-            <PendingButton className={button("secondary", "sm")}>
-              Block this day
-            </PendingButton>
-          </ActionForm>
-        )}
+              <form action={unblockDay.bind(null, selectedBlocked.id)}>
+                <PendingButton className={button("secondary", "sm")}>
+                  Unblock
+                </PendingButton>
+              </form>
+            </div>
+          ) : (
+            <ActionForm action={blockDay} className="flex flex-col items-start gap-2">
+              <input type="hidden" name="date" value={selectedIso} />
+              {stillToDo > 0 && (
+                <p className="text-xs text-zinc-500">
+                  You have {stillToDo === 1 ? "a clean" : "cleans"} this day. If you block it, the office is told.
+                </p>
+              )}
+              <PendingButton className={button("secondary", "sm")}>
+                Block this day
+              </PendingButton>
+            </ActionForm>
+          )}
+        </div>
       </div>
     </div>
   );

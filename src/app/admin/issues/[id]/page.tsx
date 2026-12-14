@@ -17,7 +17,7 @@ import {
   ISSUE_SEVERITY_LABELS,
   ISSUE_STATUS_LABELS,
 } from "@/lib/issues";
-import { badge, button, card, inputCompact } from "@/lib/ui";
+import { badge, button, card, inputCompact, splitColumns } from "@/lib/ui";
 import { updateIssue, deleteIssue, moveIssueToTask, closeIssue } from "../actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -90,7 +90,7 @@ export default async function IssueDetailPage({ params }: { params: Promise<{ id
   };
 
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <div>
         <Link href="/admin/issues" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Issues
@@ -115,183 +115,189 @@ export default async function IssueDetailPage({ params }: { params: Promise<{ id
         </p>
       </div>
 
-      <p className="text-sm whitespace-pre-line text-zinc-700 [overflow-wrap:anywhere]">{issue.description}</p>
+      <div className={splitColumns}>
+        <div className="flex flex-col gap-8">
+          <p className="text-sm whitespace-pre-line text-zinc-700 [overflow-wrap:anywhere]">{issue.description}</p>
 
-      {issue.status !== "RESOLVED" && (
-        <IssueTriage
-          moveToTask={moveIssueToTask.bind(null, issue.id)}
-          close={closeIssue.bind(null, issue.id)}
-          taskDefaults={taskDefaults}
-          staff={staff}
-          property={{ id: issue.property.id, name: title }}
-        />
-      )}
-
-      {issue.taskId && (
-        <div className={card("flex flex-wrap items-center justify-between gap-3 p-4")}>
-          <p className="text-sm">
-            {issue.task ? (
-              <>
-                This was moved to a task:{" "}
-                <Link href={`/admin/team/tasks/${issue.task.id}`} className="font-medium underline underline-offset-2">
-                  {issue.task.title}
-                </Link>
-              </>
-            ) : (
-              "This was moved to a task that has since been deleted."
-            )}
-          </p>
-          {issue.task && <span className={badge("neutral")}>{ISSUE_TASK_STATUS[issue.task.status]}</span>}
-        </div>
-      )}
-
-      {issue.photos.length > 0 && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {issue.photos.map((p) => (
-            <li key={p.id} className={card("overflow-hidden")}>
-              {/* Opens full size: damage evidence is worth a proper look. */}
-              <SafeImage
-                src={`/api/photos/${p.path}`}
-                alt={`${title}: reported problem`}
-                gallery="issue"
-                caption="Reported problem"
-                className="h-40 w-full object-cover"
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className={card("divide-y divide-black/5 px-4 py-1")}>
-        {/* How the severity was decided -- the system's reasoning, or that
-            staff have since changed it. Cleaners never set this. */}
-        <div className="flex justify-between gap-6 py-2 text-sm">
-          <span className="shrink-0 text-zinc-500">Severity</span>
-          <span className="min-w-0 text-right [overflow-wrap:anywhere]">
-            {ISSUE_SEVERITY_LABELS[issue.severity]}
-            <span className="block text-xs text-zinc-500">
-              {issue.severityOverridden
-                ? `Set by staff${issue.severityReason ? ` · system said: ${issue.severityReason}` : ""}`
-                : issue.severityReason
-                  ? `Worked out automatically: ${issue.severityReason}`
-                  : "Worked out automatically"}
-            </span>
-          </span>
-        </div>
-        <div className="flex justify-between gap-6 py-2 text-sm">
-          <span className="text-zinc-500">Reported</span>
-          <span className="text-right">
-            {formatScheduledFor(issue.createdAt)} · {issue.reportedBy?.name ?? "Unknown"}
-          </span>
-        </div>
-        {issue.clean && (
-          <div className="flex justify-between gap-6 py-2 text-sm">
-            <span className="text-zinc-500">Found during</span>
-            <Link href={`/admin/cleans/${issue.clean.id}`} className="hover:underline">
-              Clean{issue.clean.scheduledFor ? ` on ${formatScheduledFor(issue.clean.scheduledFor)}` : ""}
-            </Link>
-          </div>
-        )}
-        {issue.resolvedAt && (
-          <div className="flex justify-between gap-6 py-2 text-sm">
-            <span className="text-zinc-500">Resolved</span>
-            <span className="text-right">
-              {formatScheduledFor(issue.resolvedAt)} · {issue.resolvedBy?.name ?? "Unknown"}
-            </span>
-          </div>
-        )}
-      </div>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-zinc-900">Progress</h2>
-        <ActionForm action={updateIssue.bind(null, issue.id)} className={card("flex flex-col gap-4 p-4")}>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="status" className="text-sm font-medium">
-              Status
-            </label>
-            <select id="status" name="status" defaultValue={issue.status} className={`${inputCompact} sm:w-60`}>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {ISSUE_STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="severity" className="text-sm font-medium">
-              Severity
-            </label>
-            <select
-              id="severity"
-              name="severity"
-              defaultValue={issue.severity}
-              className={`${inputCompact} sm:w-60`}
-            >
-              {SEVERITIES.map((s) => (
-                <option key={s} value={s}>
-                  {ISSUE_SEVERITY_LABELS[s]}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-zinc-500">
-              {issue.severityOverridden
-                ? "Changed by staff from what the system worked out."
-                : `${capitalise(issue.severityReason ?? "worked out from what's wrong and when the next guests are due")}. Change it if you know better.`}
-            </p>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="resolutionNote" className="text-sm font-medium">
-              What&apos;s been done <span className="font-normal text-zinc-500">(optional)</span>
-            </label>
-            <textarea
-              id="resolutionNote"
-              name="resolutionNote"
-              rows={3}
-              maxLength={ISSUE_DESCRIPTION_MAX}
-              defaultValue={issue.resolutionNote ?? ""}
-              placeholder="e.g. Plumber booked for Thursday; shower tray replaced."
-              className={inputCompact}
+          {issue.status !== "RESOLVED" && (
+            <IssueTriage
+              moveToTask={moveIssueToTask.bind(null, issue.id)}
+              close={closeIssue.bind(null, issue.id)}
+              taskDefaults={taskDefaults}
+              staff={staff}
+              property={{ id: issue.property.id, name: title }}
             />
-            <p className="text-xs text-zinc-500">
-              Whoever reported it is notified when it&apos;s marked resolved, with this note.
-            </p>
-          </div>
-          <PendingButton className={`w-fit ${button("primary", "sm")}`}>
-            Save
-          </PendingButton>
-        </ActionForm>
-      </section>
+          )}
 
-      {activity.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-zinc-500">Activity</h2>
-          <ul className="flex flex-col gap-1.5">
-            {activity.map((entry) => (
-              <li key={entry.id} className="text-sm text-zinc-600 [overflow-wrap:anywhere]">
-                {entry.summary}
-                <span className="text-zinc-400">
-                  {" "}
-                  · {formatScheduledFor(entry.createdAt)} · {entry.actor?.name ?? "Unknown"}
+          {issue.taskId && (
+            <div className={card("flex flex-wrap items-center justify-between gap-3 p-4")}>
+              <p className="text-sm">
+                {issue.task ? (
+                  <>
+                    This was moved to a task:{" "}
+                    <Link href={`/admin/team/tasks/${issue.task.id}`} className="font-medium underline underline-offset-2">
+                      {issue.task.title}
+                    </Link>
+                  </>
+                ) : (
+                  "This was moved to a task that has since been deleted."
+                )}
+              </p>
+              {issue.task && <span className={badge("neutral")}>{ISSUE_TASK_STATUS[issue.task.status]}</span>}
+            </div>
+          )}
+
+          {issue.photos.length > 0 && (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {issue.photos.map((p) => (
+                <li key={p.id} className={card("overflow-hidden")}>
+                  {/* Opens full size: damage evidence is worth a proper look. */}
+                  <SafeImage
+                    src={`/api/photos/${p.path}`}
+                    alt={`${title}: reported problem`}
+                    gallery="issue"
+                    caption="Reported problem"
+                    className="h-40 w-full object-cover"
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className={card("divide-y divide-black/5 px-4 py-1")}>
+            {/* How the severity was decided -- the system's reasoning, or that
+                staff have since changed it. Cleaners never set this. */}
+            <div className="flex justify-between gap-6 py-2 text-sm">
+              <span className="shrink-0 text-zinc-500">Severity</span>
+              <span className="min-w-0 text-right [overflow-wrap:anywhere]">
+                {ISSUE_SEVERITY_LABELS[issue.severity]}
+                <span className="block text-xs text-zinc-500">
+                  {issue.severityOverridden
+                    ? `Set by staff${issue.severityReason ? ` · system said: ${issue.severityReason}` : ""}`
+                    : issue.severityReason
+                      ? `Worked out automatically: ${issue.severityReason}`
+                      : "Worked out automatically"}
                 </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Tucked away -- deleting is for reports made in error; a real problem
-          that's been fixed should be Resolved so its history stays. */}
-      <details className="w-fit">
-        <summary className="cursor-pointer text-xs text-zinc-500">Delete this issue</summary>
-        <div className="mt-2 flex flex-col gap-2">
-          <p className="text-xs text-zinc-500">Only for a duplicate or a report made by mistake.</p>
-          <ConfirmAction
-            action={deleteIssue.bind(null, issue.id)}
-            label="Delete issue"
-            question="Delete this report and its photos? This cannot be undone."
-          />
+              </span>
+            </div>
+            <div className="flex justify-between gap-6 py-2 text-sm">
+              <span className="text-zinc-500">Reported</span>
+              <span className="text-right">
+                {formatScheduledFor(issue.createdAt)} · {issue.reportedBy?.name ?? "Unknown"}
+              </span>
+            </div>
+            {issue.clean && (
+              <div className="flex justify-between gap-6 py-2 text-sm">
+                <span className="text-zinc-500">Found during</span>
+                <Link href={`/admin/cleans/${issue.clean.id}`} className="hover:underline">
+                  Clean{issue.clean.scheduledFor ? ` on ${formatScheduledFor(issue.clean.scheduledFor)}` : ""}
+                </Link>
+              </div>
+            )}
+            {issue.resolvedAt && (
+              <div className="flex justify-between gap-6 py-2 text-sm">
+                <span className="text-zinc-500">Resolved</span>
+                <span className="text-right">
+                  {formatScheduledFor(issue.resolvedAt)} · {issue.resolvedBy?.name ?? "Unknown"}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
-      </details>
+
+        <div className="flex flex-col gap-8">
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold text-zinc-900">Progress</h2>
+            <ActionForm action={updateIssue.bind(null, issue.id)} className={card("flex flex-col gap-4 p-4")}>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="status" className="text-sm font-medium">
+                  Status
+                </label>
+                <select id="status" name="status" defaultValue={issue.status} className={`${inputCompact} sm:w-60`}>
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {ISSUE_STATUS_LABELS[s]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="severity" className="text-sm font-medium">
+                  Severity
+                </label>
+                <select
+                  id="severity"
+                  name="severity"
+                  defaultValue={issue.severity}
+                  className={`${inputCompact} sm:w-60`}
+                >
+                  {SEVERITIES.map((s) => (
+                    <option key={s} value={s}>
+                      {ISSUE_SEVERITY_LABELS[s]}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-zinc-500">
+                  {issue.severityOverridden
+                    ? "Changed by staff from what the system worked out."
+                    : `${capitalise(issue.severityReason ?? "worked out from what's wrong and when the next guests are due")}. Change it if you know better.`}
+                </p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="resolutionNote" className="text-sm font-medium">
+                  What&apos;s been done <span className="font-normal text-zinc-500">(optional)</span>
+                </label>
+                <textarea
+                  id="resolutionNote"
+                  name="resolutionNote"
+                  rows={3}
+                  maxLength={ISSUE_DESCRIPTION_MAX}
+                  defaultValue={issue.resolutionNote ?? ""}
+                  placeholder="e.g. Plumber booked for Thursday; shower tray replaced."
+                  className={inputCompact}
+                />
+                <p className="text-xs text-zinc-500">
+                  Whoever reported it is notified when it&apos;s marked resolved, with this note.
+                </p>
+              </div>
+              <PendingButton className={`w-fit ${button("primary", "sm")}`}>
+                Save
+              </PendingButton>
+            </ActionForm>
+          </section>
+
+          {activity.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-medium text-zinc-500">Activity</h2>
+              <ul className="flex flex-col gap-1.5">
+                {activity.map((entry) => (
+                  <li key={entry.id} className="text-sm text-zinc-600 [overflow-wrap:anywhere]">
+                    {entry.summary}
+                    <span className="text-zinc-400">
+                      {" "}
+                      · {formatScheduledFor(entry.createdAt)} · {entry.actor?.name ?? "Unknown"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* Tucked away -- deleting is for reports made in error; a real problem
+              that's been fixed should be Resolved so its history stays. */}
+          <details className="w-fit">
+            <summary className="cursor-pointer text-xs text-zinc-500">Delete this issue</summary>
+            <div className="mt-2 flex flex-col gap-2">
+              <p className="text-xs text-zinc-500">Only for a duplicate or a report made by mistake.</p>
+              <ConfirmAction
+                action={deleteIssue.bind(null, issue.id)}
+                label="Delete issue"
+                question="Delete this report and its photos? This cannot be undone."
+              />
+            </div>
+          </details>
+        </div>
+    </div>
     </div>
   );
 }

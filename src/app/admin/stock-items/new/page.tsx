@@ -11,7 +11,7 @@ export default async function NewStockItemPage() {
   await requireStaff();
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <div>
         <Link href="/admin/stock-items" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Stock items
@@ -19,7 +19,7 @@ export default async function NewStockItemPage() {
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">New stock item</h1>
       </div>
 
-      <ActionForm action={createStockItem} className="flex max-w-lg flex-col gap-4">
+      <ActionForm action={createStockItem} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="name" className="text-sm font-medium">
             Name

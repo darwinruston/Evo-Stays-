@@ -66,7 +66,7 @@ export default async function CleanerHomePage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-lg font-semibold tracking-tight">My cleans</h1>
-      <CleanList cleans={rows} empty="Nothing assigned to you yet." />
+      <CleanList cleans={rows} empty="Nothing assigned to you yet." byColumn />
       {hiddenCount > 0 && (
         <p className="text-sm text-zinc-500">
           {hiddenCount} more {hiddenCount === 1 ? "clean is" : "cleans are"} scheduled further out

@@ -3,7 +3,7 @@ import { requireStaff } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";
 import { formatCurrency } from "@/lib/invoices";
 import { formatDate } from "@/lib/schedule";
-import { badge, card } from "@/lib/ui";
+import { badge, card, wideCardGrid, splitColumns } from "@/lib/ui";
 import { LaundryLoadWizard } from "@/components/LaundryLoadWizard";
 import { createLaundryLoad } from "./actions";
 import { createLaundryFacilityQuick } from "../laundry-facilities/actions";
@@ -64,66 +64,68 @@ export default async function LaundryPage() {
         </div>
       </div>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium">Log a drop-off</h2>
-        <LaundryLoadWizard
-          eligibleVisits={eligibleLogs.map((log) => ({
-            id: log.id,
-            label: `${propertyDisplayName(log.clean.property)} · ${formatDate(log.departedAt!)} · ${log.clean.assignedTo?.name ?? "Unassigned"}`,
-          }))}
-          facilities={facilities}
-          manageFacilitiesHref="/admin/laundry-facilities"
-          onCreateFacility={createLaundryFacilityQuick}
-          action={createLaundryLoad}
-        />
-      </section>
+      <div className={splitColumns}>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium">Log a drop-off</h2>
+          <LaundryLoadWizard
+            eligibleVisits={eligibleLogs.map((log) => ({
+              id: log.id,
+              label: `${propertyDisplayName(log.clean.property)} · ${formatDate(log.departedAt!)} · ${log.clean.assignedTo?.name ?? "Unassigned"}`,
+            }))}
+            facilities={facilities}
+            manageFacilitiesHref="/admin/laundry-facilities"
+            onCreateFacility={createLaundryFacilityQuick}
+            action={createLaundryLoad}
+          />
+        </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-zinc-900">Logged ({loads.length})</h2>
-        {loads.length === 0 ? (
-          <p className="text-sm text-zinc-600">No laundry drop-offs logged yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {loads.map((load) => (
-              <li key={load.id}>
-                <Link
-                  href={`/admin/laundry/${load.id}`}
-                  className={card("flex items-center gap-4 p-4 transition-colors hover:bg-black/[0.02]")}
-                >
-                  {load.receiptPath && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/api/laundry-photos/${load.receiptPath}`}
-                      alt="Laundry ticket"
-                      className="h-16 w-16 shrink-0 rounded-md object-cover"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">
-                      {load.cost !== null ? `${formatCurrency(load.cost)} · ` : ""}
-                      {load.facility.name}
-                    </p>
-                    <p className="truncate text-sm text-zinc-500">
-                      {load.logs.map((l) => propertyDisplayName(l.clean.property)).join(", ")}
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      {formatDate(load.createdAt)} · logged by {load.recordedBy.name}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className={badge("neutral")}>
-                      {load.logs.length} {load.logs.length === 1 ? "visit" : "visits"}
-                    </span>
-                    <span className={badge(load.collectedAt ? "success" : "warning")}>
-                      {load.collectedAt ? "Returned" : "Out"}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold text-zinc-900">Logged ({loads.length})</h2>
+          {loads.length === 0 ? (
+            <p className="text-sm text-zinc-600">No laundry drop-offs logged yet.</p>
+          ) : (
+            <ul className={wideCardGrid}>
+              {loads.map((load) => (
+                <li key={load.id}>
+                  <Link
+                    href={`/admin/laundry/${load.id}`}
+                    className={card("flex items-center gap-4 p-4 transition-colors hover:bg-black/[0.02]")}
+                  >
+                    {load.receiptPath && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/api/laundry-photos/${load.receiptPath}`}
+                        alt="Laundry ticket"
+                        className="h-16 w-16 shrink-0 rounded-md object-cover"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">
+                        {load.cost !== null ? `${formatCurrency(load.cost)} · ` : ""}
+                        {load.facility.name}
+                      </p>
+                      <p className="truncate text-sm text-zinc-500">
+                        {load.logs.map((l) => propertyDisplayName(l.clean.property)).join(", ")}
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        {formatDate(load.createdAt)} · logged by {load.recordedBy.name}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className={badge("neutral")}>
+                        {load.logs.length} {load.logs.length === 1 ? "visit" : "visits"}
+                      </span>
+                      <span className={badge(load.collectedAt ? "success" : "warning")}>
+                        {load.collectedAt ? "Returned" : "Out"}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { requirePlatformOwner } from "@/lib/authz";
 import { prisma } from "@/lib/prisma";
 import { formatScheduledFor } from "@/lib/schedule";
 import { CONTACT_TOPICS } from "@/lib/site";
-import { badge, card } from "@/lib/ui";
+import { badge, card, wideCardGrid } from "@/lib/ui";
 import { deleteContactMessage, setContactMessageHandled } from "../actions";
 
 export const metadata = { title: "Messages" };
@@ -36,7 +36,7 @@ export default async function MessagesPage() {
         {messages.length === 0 ? (
           <p className="text-sm text-zinc-600">Nothing yet.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className={wideCardGrid}>
             {messages.map((m) => {
               const topic = CONTACT_TOPICS.find((t) => t.value === m.topic)?.label ?? m.topic;
               return (

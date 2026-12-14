@@ -65,9 +65,9 @@ export function PropertyTickList({
         </button>
       </div>
 
-      <ul className={card("divide-y divide-black/5")}>
+      <ul className={card("grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] overflow-hidden")}>
         {properties.map((p) => (
-          <li key={p.id} hidden={!matches(p)}>
+          <li key={p.id} hidden={!matches(p)} className="border-b border-black/5">
             <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
               <input
                 type="checkbox"

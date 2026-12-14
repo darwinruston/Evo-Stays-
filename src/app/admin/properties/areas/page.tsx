@@ -28,7 +28,7 @@ export default async function PropertyAreasPage() {
     .sort((a, b) => (a.area ?? "").localeCompare(b.area ?? "") || a.name.localeCompare(b.name));
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <Link href="/admin/properties" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Properties

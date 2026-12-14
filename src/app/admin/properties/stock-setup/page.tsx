@@ -44,7 +44,7 @@ export default async function StockSetupPage({ searchParams }: { searchParams: P
   const single = properties.length === 1;
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <div>
         <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
           Add all relevant stock items?

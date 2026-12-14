@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
-import { badge, button, card } from "@/lib/ui";
+import { badge, button, card, cardGrid } from "@/lib/ui";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { getAreaView } from "@/lib/areas";
 import { AMENITY_COLUMNS, propertiesBlocked, propertiesWithout } from "@/lib/stockApply";
@@ -53,7 +53,7 @@ export default async function StockItemsPage({
       {items.length === 0 ? (
         <p className="text-sm text-zinc-600">No stock items yet.</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className={cardGrid}>
           {items.map((item) => (
             <li key={item.id} className={card("flex items-center justify-between gap-3 pr-4")}>
               <Link

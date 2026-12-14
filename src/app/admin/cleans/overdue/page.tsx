@@ -8,7 +8,7 @@ import { InfoTooltip } from "@/components/InfoTooltip";
 import { TickAll } from "@/components/TickAll";
 import { isOverdue } from "@/lib/overdue";
 import { formatScheduledForWithDay } from "@/lib/schedule";
-import { badge, card } from "@/lib/ui";
+import { badge, card, wideCardGrid } from "@/lib/ui";
 import { clearOverdueCleans } from "../actions";
 
 export const metadata = { title: "Overdue cleans" };
@@ -35,7 +35,7 @@ export default async function OverdueCleansPage({
   const clearedCount = Number(cleared) || 0;
 
   return (
-    <div className="flex max-w-xl flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <div>
         <Link href="/admin/cleans" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Cleans
@@ -57,7 +57,7 @@ export default async function OverdueCleansPage({
       ) : (
         <ActionForm action={clearOverdueCleans} className="flex flex-col gap-4">
           <TickAll name="cleanId" />
-          <ul className="flex flex-col gap-2">
+          <ul className={wideCardGrid}>
             {overdue.map((c) => (
               <li key={c.id} className={card("flex items-start gap-3 p-3")}>
                 <input

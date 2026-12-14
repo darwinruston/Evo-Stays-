@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { Avatar } from "@/components/Avatar";
 import { PmsCredentialFields } from "@/components/PmsCredentialFields";
 import { PMS_PROVIDERS } from "@/lib/pms/registry";
-import { button, inputCompact } from "@/lib/ui";
+import { button, inputCompact, formColumns } from "@/lib/ui";
 
 type ClientFields = {
   id: string;
@@ -37,8 +37,8 @@ export function ClientForm({
   showPms?: boolean;
 }) {
   return (
-    <ActionForm action={action} className="flex max-w-lg flex-col gap-4">
-      <div className="flex items-center gap-4">
+    <ActionForm action={action} className={formColumns}>
+      <div className="flex items-center gap-4 lg:col-span-2">
         <Avatar name={client?.name ?? "?"} photoPath={client?.photoPath} size={56} />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="photo" className="text-sm font-medium">
@@ -102,18 +102,20 @@ export function ClientForm({
       </div>
 
       {showPms && (
-        <PmsCredentialFields
-          providers={PMS_PROVIDERS.map((a) => ({
-            provider: a.provider,
-            displayName: a.displayName,
-            credentialFields: a.credentialFields,
-          }))}
-          currentProvider={client?.pmsProvider ?? null}
-          hasCredentials={client?.hasPmsCredentials ?? false}
-        />
+        <div className="lg:col-span-2">
+          <PmsCredentialFields
+            providers={PMS_PROVIDERS.map((a) => ({
+              provider: a.provider,
+              displayName: a.displayName,
+              credentialFields: a.credentialFields,
+            }))}
+            currentProvider={client?.pmsProvider ?? null}
+            hasCredentials={client?.hasPmsCredentials ?? false}
+          />
+        </div>
       )}
 
-      <div>
+      <div className="lg:col-span-2">
         <PendingButton className={button("primary", "sm")}>
           {submitLabel}
         </PendingButton>

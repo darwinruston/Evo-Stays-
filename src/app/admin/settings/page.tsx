@@ -30,7 +30,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const now = new Date();
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="mt-1 text-sm text-zinc-500">
@@ -39,60 +39,62 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </p>
       </div>
 
-      <form action={updateRegion} className="flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-medium text-zinc-500">Where you work</h2>
-          <InfoTooltip text="Sets how money, dates and the clock are written, what an address code is called, and which health and safety starting list you get. Changing the currency does not convert amounts already recorded. Times follow the time zone of the server Evo Stays runs on. Only the United Kingdom has a full health and safety list so far: other countries get a general starting list, so always check your local rules." />
-        </div>
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr] [&>*]:min-w-0">
+        <form action={updateRegion} className="flex flex-col gap-4 lg:col-start-1">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-medium text-zinc-500">Where you work</h2>
+            <InfoTooltip text="Sets how money, dates and the clock are written, what an address code is called, and which health and safety starting list you get. Changing the currency does not convert amounts already recorded. Times follow the time zone of the server Evo Stays runs on. Only the United Kingdom has a full health and safety list so far: other countries get a general starting list, so always check your local rules." />
+          </div>
 
-        <div className={card("flex flex-col gap-4 p-4")}>
-          <RegionFields country={region.code} currency={region.currency} />
-          <p className="text-sm text-zinc-500">
-            Shown like this: {formatMoney(1234.5, region)} · {formatDateOnly(now)} · {formatDateTime(now)}
-          </p>
-        </div>
+          <div className={card("flex flex-col gap-4 p-4")}>
+            <RegionFields country={region.code} currency={region.currency} />
+            <p className="text-sm text-zinc-500">
+              Shown like this: {formatMoney(1234.5, region)} · {formatDateOnly(now)} · {formatDateTime(now)}
+            </p>
+          </div>
 
-        <div>
-          <SubmitButton pendingLabel="Saving…">Save country</SubmitButton>
-        </div>
-      </form>
+          <div>
+            <SubmitButton pendingLabel="Saving…">Save country</SubmitButton>
+          </div>
+        </form>
 
-      <form action={updateModules} className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-sm font-medium text-zinc-500">What you use Evo Stays for</h2>
-          <p className="mt-1 text-sm text-zinc-500">
-            Switch off anything you don&apos;t need and it disappears from the menus, for you and
-            your cleaners. Nothing already recorded is deleted, so turning it back on brings it all
-            back.
-          </p>
-        </div>
+        <form action={updateModules} className="flex flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div>
+            <h2 className="text-sm font-medium text-zinc-500">What you use Evo Stays for</h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              Switch off anything you don&apos;t need and it disappears from the menus, for you and
+              your cleaners. Nothing already recorded is deleted, so turning it back on brings it all
+              back.
+            </p>
+          </div>
 
-        <ul className={card("divide-y divide-black/5 px-4")}>
-          {ORDER.map((key) => (
-            <li key={key}>
-              <label className="flex cursor-pointer items-start justify-between gap-4 py-4">
-                <span>
-                  <span className="block text-sm font-medium">{MODULE_LABELS[key].name}</span>
-                  <span className="block text-sm text-zinc-500">{MODULE_LABELS[key].on}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  name={key}
-                  aria-label={MODULE_LABELS[key].name}
-                  defaultChecked={modules[key]}
-                  className="mt-1 h-5 w-5 shrink-0 accent-teal-700"
-                />
-              </label>
-            </li>
-          ))}
-        </ul>
+          <ul className={card("divide-y divide-black/5 px-4")}>
+            {ORDER.map((key) => (
+              <li key={key}>
+                <label className="flex cursor-pointer items-start justify-between gap-4 py-4">
+                  <span>
+                    <span className="block text-sm font-medium">{MODULE_LABELS[key].name}</span>
+                    <span className="block text-sm text-zinc-500">{MODULE_LABELS[key].on}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    name={key}
+                    aria-label={MODULE_LABELS[key].name}
+                    defaultChecked={modules[key]}
+                    className="mt-1 h-5 w-5 shrink-0 accent-teal-700"
+                  />
+                </label>
+              </li>
+            ))}
+          </ul>
 
-        <div>
-          <SubmitButton pendingLabel="Saving…">Save settings</SubmitButton>
-        </div>
-      </form>
+          <div>
+            <SubmitButton pendingLabel="Saving…">Save settings</SubmitButton>
+          </div>
+        </form>
 
-      {modules.invoicing && <XeroSettings organizationId={session.user.organizationId} notice={xero} />}
+        {modules.invoicing && <XeroSettings organizationId={session.user.organizationId} notice={xero} />}
+      </div>
     </div>
   );
 }

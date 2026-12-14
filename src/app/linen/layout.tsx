@@ -21,7 +21,7 @@ export default async function LinenLayout({ children }: { children: React.ReactN
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-t-[3px] border-b border-t-teal-600 border-b-black/5 bg-background/80 backdrop-blur-md">
-        <nav className="relative flex items-center justify-between gap-4 px-4 py-3">
+        <nav className="relative flex items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
           <Link href="/linen" aria-label="Evo Stays home" className="shrink-0">
             <EvoTick className="h-6 w-auto" />
           </Link>
@@ -53,7 +53,7 @@ export default async function LinenLayout({ children }: { children: React.ReactN
           </div>
         </nav>
       </header>
-      <main className="mx-auto max-w-md px-4 pt-6 pb-[calc(3rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto max-w-md px-4 pt-6 pb-[calc(3rem+env(safe-area-inset-bottom))] md:max-w-3xl lg:max-w-none lg:px-10 lg:pt-10">
         {children}
       </main>
       {!session.user.impersonatedBy && <AlertsPrompt publicKey={vapidPublicKey()} />}

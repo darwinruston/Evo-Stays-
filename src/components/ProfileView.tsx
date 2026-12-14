@@ -31,8 +31,8 @@ export function ProfileView({
   tour: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <div className="flex items-center gap-5">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+      <div className="flex items-center gap-5 lg:col-span-2">
         <Avatar name={name} photoPath={photoPath} size={88} />
         <div className="flex min-w-0 flex-col gap-3">
           <div>

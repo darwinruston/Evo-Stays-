@@ -9,7 +9,7 @@ import { StockLevelToggle } from "@/components/StockLevelToggle";
 import type { ActionResult } from "@/lib/actionResult";
 import { bandFromDb } from "@/lib/stock";
 import { WELCOME_NAME_MAX } from "@/lib/welcomePack";
-import { button, card, inputCompact } from "@/lib/ui";
+import { button, card, inputCompact, tileGrid } from "@/lib/ui";
 import type { StockLevelBand } from "@prisma/client";
 
 export function WelcomePackEditor({
@@ -29,7 +29,7 @@ export function WelcomePackEditor({
   return (
     <div className="flex flex-col gap-3">
       {items.length > 0 && (
-        <ul className={grid ? "grid gap-2 sm:grid-cols-2 lg:grid-cols-3" : "flex flex-col gap-2"}>
+        <ul className={grid ? tileGrid : "flex flex-col gap-2"}>
           {items.map((item) => (
             <li key={item.id} className={card("flex flex-col gap-2 p-3")}>
               <div className="flex items-center justify-between gap-2">

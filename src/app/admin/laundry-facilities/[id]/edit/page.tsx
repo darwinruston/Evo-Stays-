@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/authz";
 import { updateLaundryFacility, deleteLaundryFacility, createLinenLogin, removeLinenLogin } from "../../actions";
 import { AddLinenLoginForm } from "@/components/AddLinenLoginForm";
-import { button, card, inputCompact } from "@/lib/ui";
+import { button, card, inputCompact, formColumns, splitColumns } from "@/lib/ui";
 import { currentRegion } from "@/lib/region";
 
 export const metadata = { title: "Edit laundry company" };
@@ -37,7 +37,7 @@ export default async function EditLaundryFacilityPage({ params }: { params: Prom
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Edit laundry company</h1>
       </div>
 
-      <ActionForm action={updateLaundryFacility.bind(null, facility.id)} className="flex max-w-lg flex-col gap-4">
+      <ActionForm action={updateLaundryFacility.bind(null, facility.id)} className={formColumns}>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="name" className="text-sm font-medium">
             Name
@@ -50,7 +50,7 @@ export default async function EditLaundryFacilityPage({ params }: { params: Prom
           Active: offered when logging a new laundry drop-off
         </label>
 
-        <div className="mt-2 flex flex-col gap-4 border-t border-black/5 pt-5">
+        <div className="mt-2 flex flex-col gap-4 border-t border-black/5 pt-5 lg:col-span-2">
           <div>
             <h2 className="text-sm font-medium text-zinc-500">Delivery schedule</h2>
             <p className="mt-1 text-sm text-zinc-500">
@@ -82,7 +82,7 @@ export default async function EditLaundryFacilityPage({ params }: { params: Prom
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 items-start gap-3 lg:grid-cols-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="handoverPercent" className="text-sm font-medium">
                 Time for the cleaner to strip the beds first (% of the clean)
@@ -183,71 +183,73 @@ export default async function EditLaundryFacilityPage({ params }: { params: Prom
           </div>
         </div>
 
-        <div>
+        <div className="lg:col-span-2">
           <PendingButton className={button("primary", "sm")}>
             Save changes
           </PendingButton>
         </div>
       </ActionForm>
 
-      <section className="flex max-w-lg flex-col gap-3 border-t border-black/5 pt-6">
-        <div>
-          <h2 className="text-sm font-medium text-zinc-500">Their login</h2>
-          <p className="mt-1 text-sm text-zinc-600">
-            A login for {facility.name} lets them see their own delivery schedule, with the time to be at each
-            property and when each cleaner arrives. They see nothing else. It covers the{" "}
-            {facility._count.properties} {facility._count.properties === 1 ? "property" : "properties"} set to
-            use them (choose this on a property&apos;s edit page).
-          </p>
-        </div>
+      <div className={splitColumns}>
+        <section className="flex flex-col gap-3 border-t border-black/5 pt-6">
+          <div>
+            <h2 className="text-sm font-medium text-zinc-500">Their login</h2>
+            <p className="mt-1 text-sm text-zinc-600">
+              A login for {facility.name} lets them see their own delivery schedule, with the time to be at each
+              property and when each cleaner arrives. They see nothing else. It covers the{" "}
+              {facility._count.properties} {facility._count.properties === 1 ? "property" : "properties"} set to
+              use them (choose this on a property&apos;s edit page).
+            </p>
+          </div>
 
-        {logins.length > 0 && (
-          <ul className="flex flex-col gap-2">
-            {logins.map((login) => (
-              <li key={login.id} className={card("flex items-center justify-between gap-3 p-3")}>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{login.name}</p>
-                  <p className="truncate text-xs text-zinc-500">{login.email}</p>
-                </div>
-                {session.user.role === "ADMIN" && (
-                  <ConfirmAction
-                    action={removeLinenLogin.bind(null, login.id, facility.id)}
-                    label="Remove"
-                    appearance="link"
-                    question={`Remove ${login.name}'s login? They will not be able to sign in again.`}
-                    confirmLabel="Yes, remove"
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+          {logins.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {logins.map((login) => (
+                <li key={login.id} className={card("flex items-center justify-between gap-3 p-3")}>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{login.name}</p>
+                    <p className="truncate text-xs text-zinc-500">{login.email}</p>
+                  </div>
+                  {session.user.role === "ADMIN" && (
+                    <ConfirmAction
+                      action={removeLinenLogin.bind(null, login.id, facility.id)}
+                      label="Remove"
+                      appearance="link"
+                      question={`Remove ${login.name}'s login? They will not be able to sign in again.`}
+                      confirmLabel="Yes, remove"
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
 
-        {session.user.role === "ADMIN" ? (
-          <AddLinenLoginForm action={createLinenLogin.bind(null, facility.id)} />
-        ) : (
-          <p className="text-sm text-zinc-500">Only an admin can add a login.</p>
-        )}
-      </section>
+          {session.user.role === "ADMIN" ? (
+            <AddLinenLoginForm action={createLinenLogin.bind(null, facility.id)} />
+          ) : (
+            <p className="text-sm text-zinc-500">Only an admin can add a login.</p>
+          )}
+        </section>
 
-      <section className="flex flex-col items-start gap-2 border-t border-black/5 pt-6">
-        <h2 className="text-sm font-medium text-zinc-500">Delete</h2>
-        {facility._count.loads > 0 ? (
-          <p className="text-sm text-zinc-600">
-            This facility has {facility._count.loads} {facility._count.loads === 1 ? "load" : "loads"}{" "}
-            logged against it, so it can&apos;t be deleted. Turn off &quot;Active&quot; above instead.
-          </p>
-        ) : (
-          <>
-            <p className="text-sm text-zinc-600">Not used by any load yet. This cannot be undone.</p>
-            <ConfirmAction
-              action={deleteLaundryFacility.bind(null, facility.id)}
-              label="Delete facility"
-              question={`Delete ${facility.name}? This cannot be undone.`}
-            />
-          </>
-        )}
-      </section>
+        <section className="flex flex-col items-start gap-2 border-t border-black/5 pt-6">
+          <h2 className="text-sm font-medium text-zinc-500">Delete</h2>
+          {facility._count.loads > 0 ? (
+            <p className="text-sm text-zinc-600">
+              This facility has {facility._count.loads} {facility._count.loads === 1 ? "load" : "loads"}{" "}
+              logged against it, so it can&apos;t be deleted. Turn off &quot;Active&quot; above instead.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-zinc-600">Not used by any load yet. This cannot be undone.</p>
+              <ConfirmAction
+                action={deleteLaundryFacility.bind(null, facility.id)}
+                label="Delete facility"
+                question={`Delete ${facility.name}? This cannot be undone.`}
+              />
+            </>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

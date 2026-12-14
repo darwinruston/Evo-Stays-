@@ -37,35 +37,41 @@ export default async function CleanerPropertyPage({ params }: { params: Promise<
         </h1>
       </div>
 
-      <PropertyDetails property={property} showAmenities />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+        <div className="flex flex-col gap-6">
+          <PropertyDetails property={property} showAmenities />
+        </div>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-zinc-500">Welcome pack</h2>
-        <WelcomePackEditor
-          items={property.welcomeItems}
-          add={addMyWelcomeItem.bind(null, property.id)}
-          remove={removeMyWelcomeItem.bind(null, property.id)}
-          setLevel={setMyWelcomeLevel.bind(null, property.id)}
-        />
-      </section>
+        <div className="flex flex-col gap-6">
+          <section className="flex flex-col gap-3">
+            <h2 className="text-sm font-medium text-zinc-500">Welcome pack</h2>
+            <WelcomePackEditor
+              items={property.welcomeItems}
+              add={addMyWelcomeItem.bind(null, property.id)}
+              remove={removeMyWelcomeItem.bind(null, property.id)}
+              setLevel={setMyWelcomeLevel.bind(null, property.id)}
+            />
+          </section>
 
-      {property.images.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-zinc-500">Photos</h2>
-          <ul className="grid grid-cols-2 gap-3">
-            {property.images.map((img) => (
-              <li key={img.id} className={card("overflow-hidden")}>
-                <SafeImage
-                  src={`/api/photos/${img.path}`}
-                  alt={propertyDisplayName(property)}
-                  gallery="property"
-                  className="h-28 w-full object-cover"
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+          {property.images.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-sm font-medium text-zinc-500">Photos</h2>
+              <ul className="grid grid-cols-2 gap-3">
+                {property.images.map((img) => (
+                  <li key={img.id} className={card("overflow-hidden")}>
+                    <SafeImage
+                      src={`/api/photos/${img.path}`}
+                      alt={propertyDisplayName(property)}
+                      gallery="property"
+                      className="h-28 w-full object-cover"
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -12,7 +12,7 @@ import { rescheduleClean, setCleanTeamSize, stopRepeating } from "../actions";
 import { CLEAN_FREQUENCY_LABELS } from "@/lib/cleanRepeat";
 import { CleanLogView } from "@/components/CleanLogView";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
-import { badge, button, card } from "@/lib/ui";
+import { badge, button, card, splitColumns } from "@/lib/ui";
 import { cleanPrep } from "@/lib/cleanPrep";
 import { IssueList, toIssueRow } from "@/components/IssueList";
 import { turnoverFor, formatArrival } from "@/lib/turnover";
@@ -132,9 +132,7 @@ export default async function CleanDetailPage({
   });
 
   return (
-    // Not the full width of a monitor, which would leave each label far from
-    // its value.
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <div>
         <Link href={backHref} className="text-sm text-zinc-500 hover:text-zinc-900">
           ← {fromCalendar ? "Calendar" : "Cleans"}
@@ -160,160 +158,166 @@ export default async function CleanDetailPage({
 
       <StayOnNotice clean={clean} />
 
-      <div className={card("divide-y divide-black/5 px-4 py-1")}>
-        <div className="flex justify-between gap-6 py-2 text-sm">
-          <span className="text-zinc-500">Status</span>
-          <span className={badge(CLEAN_STATUS_TONES[clean.status])}>
-            {CLEAN_STATUS_LABELS[clean.status]}
-          </span>
-        </div>
-        <div className="flex justify-between gap-6 py-2 text-sm">
-          <span className="text-zinc-500">Scheduled</span>
-          <span>{clean.scheduledFor ? formatScheduledForWithDay(clean.scheduledFor) : "Not scheduled"}</span>
-        </div>
-        {clean.series && (
-          <div className="flex justify-between gap-6 py-2 text-sm">
-            <span className="text-zinc-500">Repeats</span>
-            <span className="text-right">
-              {clean.series.endedAt
-                ? "Stopped"
-                : `${CLEAN_FREQUENCY_LABELS[clean.series.frequency]}${clean.series.endsOn ? ` until ${formatDateOnly(clean.series.endsOn)}` : ""}`}
-            </span>
-          </div>
-        )}
-        {clean.status === "PENDING" && clean.stayOn !== "ASK" && clean.assignedTo && clean.scheduledFor && (
-          <div className="flex justify-between gap-6 py-2 text-sm">
-            <span className="text-zinc-500">Cleaner arrival</span>
-            {clean.plannedArrivalAt ? (
-              <span>Confirmed for {formatTimeOfDay(clean.plannedArrivalAt)}</span>
-            ) : (
-              <span className="flex items-center gap-2">
-                <span className={badge("warning")}>Not confirmed</span>
+      <div className={splitColumns}>
+        <div className="flex flex-col gap-8">
+          <div className={card("divide-y divide-black/5 px-4 py-1")}>
+            <div className="flex justify-between gap-6 py-2 text-sm">
+              <span className="text-zinc-500">Status</span>
+              <span className={badge(CLEAN_STATUS_TONES[clean.status])}>
+                {CLEAN_STATUS_LABELS[clean.status]}
               </span>
-            )}
-          </div>
-        )}
-        {turnover && (
-          <div className="flex justify-between gap-6 py-2 text-sm">
-            <span className="text-zinc-500">Next guests</span>
-            <span className="flex items-center gap-2">
-              {turnover.sameDay && <span className={badge("warning")}>Same-day</span>}
-              {formatArrival(turnover)}
-              {!turnover.arrivalTimeKnown && <span className="text-zinc-400">(time not known)</span>}
-            </span>
-          </div>
-        )}
-        <div className="flex justify-between gap-6 py-2 text-sm">
-          <span className="text-zinc-500">Cleaner</span>
-          <span>
-            {clean.assignedTo ? (
-              <Link href={`/admin/cleaners/${clean.assignedTo.id}`} className="hover:underline">
-                {clean.assignedTo.name}
-              </Link>
-            ) : (
-              "Unassigned"
-            )}
-          </span>
-        </div>
-        <div className="flex justify-between gap-6 py-2 text-sm">
-          <span className="text-zinc-500">Guests</span>
-          <span>{clean.guestCount ?? "Not set"}</span>
-        </div>
-        <div className="flex justify-between gap-6 py-2 text-sm">
-          <span className="text-zinc-500">Beds to change</span>
-          <span>{prep.beds}</span>
-        </div>
-        <div className="flex justify-between gap-6 py-2 text-sm">
-          <span className="text-zinc-500">Bathrooms to clean</span>
-          <span>{prep.bathrooms}</span>
-        </div>
-        {clean.property.sofaBedSleeps !== null && (
-          <div className="flex justify-between gap-6 py-2 text-sm">
-            <span className="text-zinc-500">Sofa bed</span>
-            <span>{prep.sofaBedNeeded ? "Needs preparing" : "Not needed for this booking"}</span>
-          </div>
-        )}
-      </div>
-
-      {clean.status === "PENDING" && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-zinc-500">Change day</h2>
-          <RescheduleClean
-            action={rescheduleClean.bind(null, clean.id)}
-            currentDate={cleanDay}
-            alsoThatDay={sameDayOthers.map((c) => propertyDisplayName(c.property))}
-            cleanerName={clean.assignedTo?.name ?? null}
-          />
-        </section>
-      )}
-
-      {clean.series && !clean.series.endedAt && (
-        <details className="w-fit text-sm">
-          <summary className="cursor-pointer text-zinc-500 underline decoration-dotted decoration-zinc-300 underline-offset-2 hover:text-zinc-700">
-            Stop repeating
-          </summary>
-          <form action={stopRepeating.bind(null, clean.id)} className={card("mt-2 flex max-w-sm flex-col gap-3 p-4")}>
-            <p className="text-sm text-zinc-600">
-              This clean and earlier ones stay. Later ones that nobody has started are removed.
-            </p>
-            <div>
-              <PendingButton className={button("secondary", "sm")}>
-                Stop and remove later cleans
-              </PendingButton>
             </div>
-          </form>
-        </details>
-      )}
-
-      {clean.instructions && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-zinc-500">Instructions</h2>
-          <p className="text-sm whitespace-pre-line text-zinc-600">{clean.instructions}</p>
-        </section>
-      )}
-
-      {clean.log && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-zinc-500">What happened</h2>
-          <CleanLogView log={clean.log} alt={propertyDisplayName(clean.property)} />
-          {/* The invoice bills people x time, so how many cleaned matters. */}
-          {clean.log.invoiceLine ? (
-            <p className="text-sm text-zinc-500">
-              {clean.log.teamSize === 1 ? "One person cleaned" : `${clean.log.teamSize} people cleaned`}. This visit is on an
-              invoice, so adjust the hours there if it needs correcting.
-            </p>
-          ) : (
-            <TeamSizeChange size={clean.log.teamSize} action={setCleanTeamSize.bind(null, clean.id)} staff />
-          )}
-        </section>
-      )}
-
-      {clean.issues.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-zinc-500">Problems reported ({clean.issues.length})</h2>
-          <IssueList
-            issues={clean.issues.map((i) => toIssueRow(i, i.reportedBy?.name))}
-            hrefFor={(issueId) => `/admin/issues/${issueId}`}
-          />
-        </section>
-      )}
-
-      {activity.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-zinc-500">Activity</h2>
-          <ul className="flex flex-col gap-1.5">
-            {activity.map((entry) => (
-              <li key={entry.id} className="text-sm text-zinc-600">
-                {entry.summary}
-                <span className="text-zinc-400">
-                  {" "}
-                  · {formatScheduledFor(entry.createdAt)} · {entry.actor?.name ?? "Unknown"}
+            <div className="flex justify-between gap-6 py-2 text-sm">
+              <span className="text-zinc-500">Scheduled</span>
+              <span>{clean.scheduledFor ? formatScheduledForWithDay(clean.scheduledFor) : "Not scheduled"}</span>
+            </div>
+            {clean.series && (
+              <div className="flex justify-between gap-6 py-2 text-sm">
+                <span className="text-zinc-500">Repeats</span>
+                <span className="text-right">
+                  {clean.series.endedAt
+                    ? "Stopped"
+                    : `${CLEAN_FREQUENCY_LABELS[clean.series.frequency]}${clean.series.endsOn ? ` until ${formatDateOnly(clean.series.endsOn)}` : ""}`}
                 </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+              </div>
+            )}
+            {clean.status === "PENDING" && clean.stayOn !== "ASK" && clean.assignedTo && clean.scheduledFor && (
+              <div className="flex justify-between gap-6 py-2 text-sm">
+                <span className="text-zinc-500">Cleaner arrival</span>
+                {clean.plannedArrivalAt ? (
+                  <span>Confirmed for {formatTimeOfDay(clean.plannedArrivalAt)}</span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <span className={badge("warning")}>Not confirmed</span>
+                  </span>
+                )}
+              </div>
+            )}
+            {turnover && (
+              <div className="flex justify-between gap-6 py-2 text-sm">
+                <span className="text-zinc-500">Next guests</span>
+                <span className="flex items-center gap-2">
+                  {turnover.sameDay && <span className={badge("warning")}>Same-day</span>}
+                  {formatArrival(turnover)}
+                  {!turnover.arrivalTimeKnown && <span className="text-zinc-400">(time not known)</span>}
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between gap-6 py-2 text-sm">
+              <span className="text-zinc-500">Cleaner</span>
+              <span>
+                {clean.assignedTo ? (
+                  <Link href={`/admin/cleaners/${clean.assignedTo.id}`} className="hover:underline">
+                    {clean.assignedTo.name}
+                  </Link>
+                ) : (
+                  "Unassigned"
+                )}
+              </span>
+            </div>
+            <div className="flex justify-between gap-6 py-2 text-sm">
+              <span className="text-zinc-500">Guests</span>
+              <span>{clean.guestCount ?? "Not set"}</span>
+            </div>
+            <div className="flex justify-between gap-6 py-2 text-sm">
+              <span className="text-zinc-500">Beds to change</span>
+              <span>{prep.beds}</span>
+            </div>
+            <div className="flex justify-between gap-6 py-2 text-sm">
+              <span className="text-zinc-500">Bathrooms to clean</span>
+              <span>{prep.bathrooms}</span>
+            </div>
+            {clean.property.sofaBedSleeps !== null && (
+              <div className="flex justify-between gap-6 py-2 text-sm">
+                <span className="text-zinc-500">Sofa bed</span>
+                <span>{prep.sofaBedNeeded ? "Needs preparing" : "Not needed for this booking"}</span>
+              </div>
+            )}
+          </div>
+
+          {clean.status === "PENDING" && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-medium text-zinc-500">Change day</h2>
+              <RescheduleClean
+                action={rescheduleClean.bind(null, clean.id)}
+                currentDate={cleanDay}
+                alsoThatDay={sameDayOthers.map((c) => propertyDisplayName(c.property))}
+                cleanerName={clean.assignedTo?.name ?? null}
+              />
+            </section>
+          )}
+
+          {clean.series && !clean.series.endedAt && (
+            <details className="w-fit text-sm">
+              <summary className="cursor-pointer text-zinc-500 underline decoration-dotted decoration-zinc-300 underline-offset-2 hover:text-zinc-700">
+                Stop repeating
+              </summary>
+              <form action={stopRepeating.bind(null, clean.id)} className={card("mt-2 flex max-w-sm flex-col gap-3 p-4")}>
+                <p className="text-sm text-zinc-600">
+                  This clean and earlier ones stay. Later ones that nobody has started are removed.
+                </p>
+                <div>
+                  <PendingButton className={button("secondary", "sm")}>
+                    Stop and remove later cleans
+                  </PendingButton>
+                </div>
+              </form>
+            </details>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-8">
+          {clean.instructions && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-medium text-zinc-500">Instructions</h2>
+              <p className="text-sm whitespace-pre-line text-zinc-600">{clean.instructions}</p>
+            </section>
+          )}
+
+          {clean.log && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-sm font-medium text-zinc-500">What happened</h2>
+              <CleanLogView log={clean.log} alt={propertyDisplayName(clean.property)} />
+              {/* The invoice bills people x time, so how many cleaned matters. */}
+              {clean.log.invoiceLine ? (
+                <p className="text-sm text-zinc-500">
+                  {clean.log.teamSize === 1 ? "One person cleaned" : `${clean.log.teamSize} people cleaned`}. This visit is on an
+                  invoice, so adjust the hours there if it needs correcting.
+                </p>
+              ) : (
+                <TeamSizeChange size={clean.log.teamSize} action={setCleanTeamSize.bind(null, clean.id)} staff />
+              )}
+            </section>
+          )}
+
+          {clean.issues.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-medium text-zinc-500">Problems reported ({clean.issues.length})</h2>
+              <IssueList
+                issues={clean.issues.map((i) => toIssueRow(i, i.reportedBy?.name))}
+                hrefFor={(issueId) => `/admin/issues/${issueId}`}
+              />
+            </section>
+          )}
+
+          {activity.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-medium text-zinc-500">Activity</h2>
+              <ul className="flex flex-col gap-1.5">
+                {activity.map((entry) => (
+                  <li key={entry.id} className="text-sm text-zinc-600">
+                    {entry.summary}
+                    <span className="text-zinc-400">
+                      {" "}
+                      · {formatScheduledFor(entry.createdAt)} · {entry.actor?.name ?? "Unknown"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { SYSTEM_USER_ID_PREFIX } from "@/lib/systemUser";
 import { Avatar } from "@/components/Avatar";
 import { AddTeamMemberForm } from "@/components/AddTeamMemberForm";
 import { StaffRow } from "@/components/StaffRow";
-import { badge, button, card } from "@/lib/ui";
+import { badge, button, card, cardGrid } from "@/lib/ui";
 import { createTeamMember, updateStaff, deleteStaff, newInviteLink, checkCleanerAlerts } from "./actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PendingButton } from "@/components/PendingButton";
@@ -103,7 +103,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           Admin and office <span className="text-sm font-normal text-zinc-500">({staff.length})</span>
           <InfoTooltip text="Admins can also manage the team and Settings. Office staff run the day-to-day but can't." />
         </h2>
-        <ul className="flex max-w-2xl flex-col gap-2">
+        <ul className={cardGrid}>
           {staff.map((s) =>
             isAdmin ? (
               <StaffRow
@@ -141,7 +141,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         </h2>
         {cleaners.length > 0 &&
           (pushReady ? (
-            <div className="flex max-w-2xl flex-col items-start gap-2">
+            <div className="flex flex-col items-start gap-2">
               <p className="text-sm text-zinc-600">
                 {cleaners.filter((c) => c._count.pushSubscriptions > 0).length} of {cleaners.length} have alerts on.
               </p>
@@ -160,7 +160,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         {cleaners.length === 0 ? (
           <p className="text-sm text-zinc-500">No cleaners yet. Add one with the button above.</p>
         ) : (
-          <ul className="flex max-w-2xl flex-col gap-2">
+          <ul className={cardGrid}>
             {cleaners.map((c) => {
               const week = thisWeek.get(c.id) ?? 0;
               return (
@@ -207,7 +207,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               </Link>
             </p>
           ) : (
-            <ul className="flex max-w-2xl flex-col gap-2">
+            <ul className={cardGrid}>
               {linen.map((l) => (
                 <li key={l.id}>
                   <Link

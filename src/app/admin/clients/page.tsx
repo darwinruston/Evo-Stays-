@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
 import { Avatar } from "@/components/Avatar";
-import { button, card } from "@/lib/ui";
+import { button, card, cardGrid } from "@/lib/ui";
 
 export const metadata = { title: "Clients" };
 
@@ -25,7 +25,7 @@ export default async function ClientsPage() {
       {clients.length === 0 ? (
         <p className="text-sm text-zinc-600">No clients yet.</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className={cardGrid}>
           {clients.map((c) => (
             <li key={c.id}>
               <Link

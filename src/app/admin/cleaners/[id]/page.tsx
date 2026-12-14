@@ -150,139 +150,143 @@ export default async function CleanerDetailPage({ params }: { params: Promise<{ 
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-4">
-        <section className={card("flex flex-col gap-1 p-4")}>
-          <label htmlFor="hourlyRate" className="flex items-center gap-1.5 text-sm font-medium">
-            Hourly rate
-            <InfoTooltip text="Used to generate invoices, see the Invoices page. Changing it only affects invoices generated after today." />
-          </label>
-          <EditableNumberField
-            id="hourlyRate"
-            fieldName="hourlyRate"
-            action={updateCleanerRate.bind(null, cleaner.id)}
-            value={cleaner.hourlyRate}
-            displayValue={cleaner.hourlyRate !== null ? `${formatCurrency(cleaner.hourlyRate)}/hr` : "Not set"}
-            placeholder="e.g. 15.00"
-            step="0.01"
-          />
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr] [&>*]:min-w-0">
+        <div className="flex flex-col gap-8 lg:col-start-1">
+          <div className="flex flex-wrap gap-4">
+            <section className={card("flex flex-col gap-1 p-4")}>
+              <label htmlFor="hourlyRate" className="flex items-center gap-1.5 text-sm font-medium">
+                Hourly rate
+                <InfoTooltip text="Used to generate invoices, see the Invoices page. Changing it only affects invoices generated after today." />
+              </label>
+              <EditableNumberField
+                id="hourlyRate"
+                fieldName="hourlyRate"
+                action={updateCleanerRate.bind(null, cleaner.id)}
+                value={cleaner.hourlyRate}
+                displayValue={cleaner.hourlyRate !== null ? `${formatCurrency(cleaner.hourlyRate)}/hr` : "Not set"}
+                placeholder="e.g. 15.00"
+                step="0.01"
+              />
+            </section>
+
+            <section className={card("flex flex-col gap-1 p-4")}>
+              <label htmlFor="scheduleHorizonDays" className="flex items-center gap-1.5 text-sm font-medium">
+                Schedule horizon
+                <InfoTooltip text='Days ahead "My cleans" shows on their schedule. Leave blank to show everything; overdue and past work always shows either way.' />
+              </label>
+              <EditableNumberField
+                id="scheduleHorizonDays"
+                fieldName="scheduleHorizonDays"
+                action={updateCleanerScheduleHorizon.bind(null, cleaner.id)}
+                value={cleaner.scheduleHorizonDays}
+                displayValue={
+                  cleaner.scheduleHorizonDays !== null ? `${cleaner.scheduleHorizonDays} days` : "Shows everything"
+                }
+                placeholder="e.g. 14"
+              />
+            </section>
+          </div>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+              Properties{" "}
+              <span className="text-sm font-normal text-zinc-500">
+                ({cleaner.designatedProperties.length})
+              </span>
+              <InfoTooltip text="Auto-assign only ever picks from a property's designated cleaners: never anyone else, and never a guess when there isn't one. A strong preference among designated cleaners, not exclusivity: someone else designated here can still be picked instead if this cleaner already has a full day, or anyone can be assigned by hand regardless." />
+            </h2>
+
+            {cleaner.designatedProperties.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {cleaner.designatedProperties.map((d) => (
+                  <DesignatedPropertyRow
+                    currencySymbol={currencySymbol()}
+                    key={d.id}
+                    propertyName={propertyFullName(d.property)}
+                    propertyHref={`/admin/properties/${d.propertyId}`}
+                    clientName={d.property.client.name}
+                    cleanerName={cleaner.name}
+                    removeAction={removeCleanerProperty.bind(null, cleaner.id, d.propertyId)}
+                    moveAction={reassignPropertyCleansToCleaner.bind(null, d.propertyId, cleaner.id)}
+                    pendingCount={movablePendingCountByProperty.get(d.propertyId) ?? 0}
+                    flatFee={d.flatFee}
+                    hourlyRate={cleaner.hourlyRate}
+                    feeAction={updateCleanerPropertyFee.bind(null, cleaner.id, d.propertyId)}
+                  />
+                ))}
+              </ul>
+            )}
+
+            {availableProperties.length > 0 ? (
+              <AddPropertyForm
+                action={assignCleanerProperty.bind(null, cleaner.id)}
+                cleanerName={cleaner.name}
+                options={availableProperties
+                  .map((p) => ({
+                    id: p.id,
+                    label: `${propertyFullName(p)} (${p.client.name})`,
+                  }))
+                  .sort((a, b) => a.label.localeCompare(b.label))}
+              />
+            ) : (
+              cleaner.designatedProperties.length > 0 && (
+                <p className="text-sm text-zinc-500">Every property is already designated to this cleaner.</p>
+              )
+            )}
+          </section>
+
+          {cleaner.unavailability.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+                Unavailable
+                <InfoTooltip text="Days this cleaner has blocked themselves, from their own calendar. Auto-assign skips them for anything scheduled on one of these days. You can still assign them by hand; you'll just be warned first." />
+              </h2>
+              <ul className="flex flex-wrap gap-2">
+                {cleaner.unavailability.map((u) => (
+                  <li key={u.id} className={badge()}>
+                    {formatDate(u.date)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {pendingCount > 0 && otherCleaners.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+                Reassign upcoming work
+                <InfoTooltip text="Moves every not-yet-started clean currently assigned to this cleaner to someone else in one go, for when they're off sick, on leave, or leaving. Only work that hasn't started moves; anything already in progress or completed stays exactly as it is." />
+              </h2>
+              <ReassignForm
+                action={reassignUpcomingCleans.bind(null, cleaner.id)}
+                cleaners={otherCleaners}
+                pendingCount={pendingCount}
+              />
+            </section>
+          )}
+        </div>
+
+        <section className="flex flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <h2 className="text-sm font-medium text-zinc-500">
+            Schedule ({cleaner.assignedCleans.length})
+          </h2>
+          <CleanList cleans={rows} empty="Nothing assigned to this cleaner yet." />
         </section>
 
-        <section className={card("flex flex-col gap-1 p-4")}>
-          <label htmlFor="scheduleHorizonDays" className="flex items-center gap-1.5 text-sm font-medium">
-            Schedule horizon
-            <InfoTooltip text='Days ahead "My cleans" shows on their schedule. Leave blank to show everything; overdue and past work always shows either way.' />
-          </label>
-          <EditableNumberField
-            id="scheduleHorizonDays"
-            fieldName="scheduleHorizonDays"
-            action={updateCleanerScheduleHorizon.bind(null, cleaner.id)}
-            value={cleaner.scheduleHorizonDays}
-            displayValue={
-              cleaner.scheduleHorizonDays !== null ? `${cleaner.scheduleHorizonDays} days` : "Shows everything"
-            }
-            placeholder="e.g. 14"
+        <section className="flex flex-col items-start gap-2 border-t border-black/5 pt-6 lg:col-start-1">
+          <h2 className="text-sm font-medium text-zinc-500">Remove</h2>
+          <p className="text-sm text-zinc-600">
+            Only possible while this cleaner has no completed cleans on record. History stays
+            attributed to whoever actually did the work.
+          </p>
+          <ConfirmAction
+            action={deleteCleaner.bind(null, cleaner.id)}
+            label="Remove cleaner"
+            question={`Remove ${cleaner.name}'s login? They will not be able to sign in again. This cannot be undone.`}
+            confirmLabel="Yes, remove them"
           />
         </section>
       </div>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-          Properties{" "}
-          <span className="text-sm font-normal text-zinc-500">
-            ({cleaner.designatedProperties.length})
-          </span>
-          <InfoTooltip text="Auto-assign only ever picks from a property's designated cleaners: never anyone else, and never a guess when there isn't one. A strong preference among designated cleaners, not exclusivity: someone else designated here can still be picked instead if this cleaner already has a full day, or anyone can be assigned by hand regardless." />
-        </h2>
-
-        {cleaner.designatedProperties.length > 0 && (
-          <ul className="flex flex-col gap-2">
-            {cleaner.designatedProperties.map((d) => (
-              <DesignatedPropertyRow
-                currencySymbol={currencySymbol()}
-                key={d.id}
-                propertyName={propertyFullName(d.property)}
-                propertyHref={`/admin/properties/${d.propertyId}`}
-                clientName={d.property.client.name}
-                cleanerName={cleaner.name}
-                removeAction={removeCleanerProperty.bind(null, cleaner.id, d.propertyId)}
-                moveAction={reassignPropertyCleansToCleaner.bind(null, d.propertyId, cleaner.id)}
-                pendingCount={movablePendingCountByProperty.get(d.propertyId) ?? 0}
-                flatFee={d.flatFee}
-                hourlyRate={cleaner.hourlyRate}
-                feeAction={updateCleanerPropertyFee.bind(null, cleaner.id, d.propertyId)}
-              />
-            ))}
-          </ul>
-        )}
-
-        {availableProperties.length > 0 ? (
-          <AddPropertyForm
-            action={assignCleanerProperty.bind(null, cleaner.id)}
-            cleanerName={cleaner.name}
-            options={availableProperties
-              .map((p) => ({
-                id: p.id,
-                label: `${propertyFullName(p)} (${p.client.name})`,
-              }))
-              .sort((a, b) => a.label.localeCompare(b.label))}
-          />
-        ) : (
-          cleaner.designatedProperties.length > 0 && (
-            <p className="text-sm text-zinc-500">Every property is already designated to this cleaner.</p>
-          )
-        )}
-      </section>
-
-      {cleaner.unavailability.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-            Unavailable
-            <InfoTooltip text="Days this cleaner has blocked themselves, from their own calendar. Auto-assign skips them for anything scheduled on one of these days. You can still assign them by hand; you'll just be warned first." />
-          </h2>
-          <ul className="flex flex-wrap gap-2">
-            {cleaner.unavailability.map((u) => (
-              <li key={u.id} className={badge()}>
-                {formatDate(u.date)}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {pendingCount > 0 && otherCleaners.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-            Reassign upcoming work
-            <InfoTooltip text="Moves every not-yet-started clean currently assigned to this cleaner to someone else in one go, for when they're off sick, on leave, or leaving. Only work that hasn't started moves; anything already in progress or completed stays exactly as it is." />
-          </h2>
-          <ReassignForm
-            action={reassignUpcomingCleans.bind(null, cleaner.id)}
-            cleaners={otherCleaners}
-            pendingCount={pendingCount}
-          />
-        </section>
-      )}
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-zinc-500">
-          Schedule ({cleaner.assignedCleans.length})
-        </h2>
-        <CleanList cleans={rows} empty="Nothing assigned to this cleaner yet." />
-      </section>
-
-      <section className="flex flex-col items-start gap-2 border-t border-black/5 pt-6">
-        <h2 className="text-sm font-medium text-zinc-500">Remove</h2>
-        <p className="text-sm text-zinc-600">
-          Only possible while this cleaner has no completed cleans on record. History stays
-          attributed to whoever actually did the work.
-        </p>
-        <ConfirmAction
-          action={deleteCleaner.bind(null, cleaner.id)}
-          label="Remove cleaner"
-          question={`Remove ${cleaner.name}'s login? They will not be able to sign in again. This cannot be undone.`}
-          confirmLabel="Yes, remove them"
-        />
-      </section>
     </div>
   );
 }

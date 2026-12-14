@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
-import { badge, button, card } from "@/lib/ui";
+import { badge, button, card, cardGrid } from "@/lib/ui";
 
 export const metadata = { title: "Laundry companies" };
 
@@ -33,7 +33,7 @@ export default async function LaundryFacilitiesPage() {
       {facilities.length === 0 ? (
         <p className="text-sm text-zinc-600">No laundry companies yet.</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className={cardGrid}>
           {facilities.map((facility) => (
             <li key={facility.id}>
               <Link

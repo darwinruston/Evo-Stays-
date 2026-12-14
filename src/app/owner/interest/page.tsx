@@ -2,7 +2,7 @@ import { ConfirmAction } from "@/components/ConfirmAction";
 import { requirePlatformOwner } from "@/lib/authz";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/schedule";
-import { card } from "@/lib/ui";
+import { card, wideCardGrid } from "@/lib/ui";
 import { deleteInterestRegistration } from "../actions";
 
 export const metadata = { title: "Registered interest" };
@@ -47,7 +47,7 @@ export default async function InterestPage() {
         {registrations.length === 0 ? (
           <p className="text-sm text-zinc-600">No one yet.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className={wideCardGrid}>
             {registrations.map((reg) => (
               <li key={reg.id} className={card("flex flex-col gap-2 p-4")}>
                 <div className="flex flex-wrap items-start justify-between gap-3">

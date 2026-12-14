@@ -2,7 +2,7 @@ import { requireCleaner } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";
 import { formatCurrency } from "@/lib/invoices";
 import { formatDate } from "@/lib/schedule";
-import { badge, card } from "@/lib/ui";
+import { badge, card, splitColumns } from "@/lib/ui";
 import { LaundryLoadWizard } from "@/components/LaundryLoadWizard";
 import { createLaundryLoad } from "../actions";
 
@@ -51,51 +51,53 @@ export default async function CleanerLaundryPage() {
         </p>
       </div>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium">Log a drop-off</h2>
-        <LaundryLoadWizard
-          eligibleVisits={eligibleLogs.map((log) => ({
-            id: log.id,
-            label: `${propertyDisplayName(log.clean.property)} · ${formatDate(log.departedAt!)}`,
-          }))}
-          facilities={facilities}
-          action={createLaundryLoad}
-        />
-      </section>
+      <div className={splitColumns}>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium">Log a drop-off</h2>
+          <LaundryLoadWizard
+            eligibleVisits={eligibleLogs.map((log) => ({
+              id: log.id,
+              label: `${propertyDisplayName(log.clean.property)} · ${formatDate(log.departedAt!)}`,
+            }))}
+            facilities={facilities}
+            action={createLaundryLoad}
+          />
+        </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-zinc-500">Logged ({loads.length})</h2>
-        {loads.length === 0 ? (
-          <p className="text-sm text-zinc-600">Nothing logged yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {loads.map((load) => (
-              <li key={load.id} className={card("flex items-center gap-3 p-3")}>
-                {load.receiptPath && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/api/laundry-photos/${load.receiptPath}`}
-                    alt="Laundry ticket"
-                    className="h-14 w-14 shrink-0 rounded-md object-cover"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">
-                    {load.cost !== null ? `${formatCurrency(load.cost)} · ` : ""}
-                    {load.facility.name}
-                  </p>
-                  <p className="truncate text-xs text-zinc-500">
-                    {load.logs.map((l) => propertyDisplayName(l.clean.property)).join(", ")}
-                  </p>
-                </div>
-                <span className={badge("neutral")}>
-                  {load.logs.length} {load.logs.length === 1 ? "visit" : "visits"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-zinc-500">Logged ({loads.length})</h2>
+          {loads.length === 0 ? (
+            <p className="text-sm text-zinc-600">Nothing logged yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {loads.map((load) => (
+                <li key={load.id} className={card("flex items-center gap-3 p-3")}>
+                  {load.receiptPath && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`/api/laundry-photos/${load.receiptPath}`}
+                      alt="Laundry ticket"
+                      className="h-14 w-14 shrink-0 rounded-md object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">
+                      {load.cost !== null ? `${formatCurrency(load.cost)} · ` : ""}
+                      {load.facility.name}
+                    </p>
+                    <p className="truncate text-xs text-zinc-500">
+                      {load.logs.map((l) => propertyDisplayName(l.clean.property)).join(", ")}
+                    </p>
+                  </div>
+                  <span className={badge("neutral")}>
+                    {load.logs.length} {load.logs.length === 1 ? "visit" : "visits"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

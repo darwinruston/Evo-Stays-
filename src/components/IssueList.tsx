@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { IssueCategory, IssueSeverity, IssueStatus } from "@prisma/client";
 import { ISSUE_CATEGORY_LABELS, ISSUE_SEVERITY_LABELS, ISSUE_STATUS_LABELS } from "@/lib/issues";
 import { formatDate } from "@/lib/schedule";
-import { badge, card } from "@/lib/ui";
+import { badge, card, cardGrid } from "@/lib/ui";
 
 export type IssueRow = {
   id: string;
@@ -83,7 +83,7 @@ export function IssueList({
   showSeverity?: boolean;
 }) {
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className={cardGrid}>
       {issues.map((issue) => (
         <li key={issue.id}>
           {hrefFor ? (

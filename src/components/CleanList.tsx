@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CleanStatus } from "@prisma/client";
 import { CLEAN_STATUS_LABELS, CLEAN_STATUS_TONES, isCleanFinished } from "@/lib/cleans";
 import { calendarDayKey, formatScheduledForWithDay, groupCleansByTime } from "@/lib/schedule";
-import { badge, button, card } from "@/lib/ui";
+import { badge, button, card, columnsGrid, wideCardGrid } from "@/lib/ui";
 import { CleanPrepSummary } from "@/components/CleanPrepSummary";
 import type { CleanPrep } from "@/lib/cleanPrep";
 import { turnoverLabel, turnoverPriority, type Turnover } from "@/lib/turnover";
@@ -45,7 +45,7 @@ export type CleanRow = {
 
 function CleanRows({ rows }: { rows: CleanRow[] }) {
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className={wideCardGrid}>
       {rows.map((c) => {
         const label =
           c.turnover && c.scheduledFor && !c.stayOnQuestion ? turnoverLabel(c.turnover, c.scheduledFor) : null;
@@ -103,6 +103,7 @@ export function CleanList({
   empty,
   flat,
   clearOverdueHref,
+  byColumn,
 }: {
   cleans: CleanRow[];
   empty: string;
@@ -114,6 +115,9 @@ export function CleanList({
   flat?: boolean;
   // For the office: where to go to clear the overdue ones.
   clearOverdueHref?: string;
+  // On a wide screen, stands Today, Tomorrow and the rest next to each other.
+  // For a list with only a few cleans in each, such as one cleaner's own.
+  byColumn?: boolean;
 }) {
   if (cleans.length === 0) {
     return <p className="text-sm text-zinc-600">{empty}</p>;
@@ -130,7 +134,7 @@ export function CleanList({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={byColumn ? `${columnsGrid} [&>details]:col-span-full` : "flex flex-col gap-6"}>
       {groups.map(({ group, cleans: rows }) => {
         // Overdue stays at the top -- it's the one bucket that means
         // something is late -- but as a slim collapsed bar with its count, so

@@ -31,7 +31,7 @@ export default async function LinenSchedulePage({
   const days = selected && selected._count.properties > 0 ? await loadLinenDays(db, selected.id, from) : [];
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <Link href="/admin/laundry" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Laundry

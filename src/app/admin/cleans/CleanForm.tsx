@@ -7,7 +7,7 @@ import { useState } from "react";
 import { propertyDisplayName } from "@/lib/address";
 import { toDateTimeLocalValue } from "@/lib/dateInputs";
 import { CLEAN_FREQUENCIES, CLEAN_FREQUENCY_LABELS } from "@/lib/cleanRepeat";
-import { button, inputCompact } from "@/lib/ui";
+import { button, inputCompact, formColumns } from "@/lib/ui";
 
 type CleanFields = {
   id: string;
@@ -76,7 +76,7 @@ export function CleanForm({
   const isUnavailable = !!selectedCleaner?.unavailableDates.includes(selectedDateIso);
 
   return (
-    <ActionForm action={action} className="flex max-w-lg flex-col gap-4">
+    <ActionForm action={action} className={formColumns}>
       {clean ? (
         <input type="hidden" name="propertyId" value={clean.propertyId} />
       ) : (
@@ -261,7 +261,7 @@ export function CleanForm({
         </div>
       )}
 
-      <div>
+      <div className="lg:col-span-2">
         <PendingButton className={button("primary", "sm")}>
           {submitLabel}
         </PendingButton>

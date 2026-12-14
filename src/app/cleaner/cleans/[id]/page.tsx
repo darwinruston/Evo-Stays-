@@ -68,7 +68,7 @@ function PhotoGrid({ paths, alt, gallery, caption }: { paths: string[]; alt: str
             alt={alt}
             gallery={gallery}
             caption={caption}
-            className="h-20 w-full object-cover"
+            className="h-20 w-full object-cover lg:h-32"
           />
         </li>
       ))}
@@ -348,37 +348,41 @@ export default async function CleanerCleanPage({
       {/* Step 1 -- getting in. The access details are the whole point of this
           screen before check-in, so they lead. */}
       {clean.status === "PENDING" && (
-        <>
-          <PropertyDetails property={clean.property} showAmenities />
-          {knownIssues.length > 0 && (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr] [&>*]:min-w-0">
+          <div className="flex flex-col gap-6 lg:col-start-1">
+            <PropertyDetails property={clean.property} showAmenities />
+            {knownIssues.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-sm font-medium text-zinc-500">Known issues ({knownIssues.length})</h2>
+                <IssueList issues={knownIssues.map((i) => toIssueRow(i))} showSeverity={false} />
+              </section>
+            )}
+            {pack.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-sm font-medium text-zinc-500">Welcome pack to set out</h2>
+                <ul className={card("flex list-inside list-disc flex-col gap-1 p-4 text-sm")}>
+                  {pack.map((item) => (
+                    <li key={item.id}>{item.name}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+          <div className="flex flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            {referencePhotos.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-sm font-medium text-zinc-500">
+                  What it should look like ({referencePhotos.length})
+                </h2>
+                <PhotoGrid paths={referencePhotos} alt={title} gallery="reference" caption="What it should look like" />
+              </section>
+            )}
             <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-medium text-zinc-500">Known issues ({knownIssues.length})</h2>
-              <IssueList issues={knownIssues.map((i) => toIssueRow(i))} showSeverity={false} />
+              <h2 className="text-sm font-medium text-zinc-500">Cleaning checklist</h2>
+              <CleaningChecklist extras={clean.property.checklistItems} noDishwasher={knownNoDishwasher(clean.property)} />
             </section>
-          )}
-          {pack.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-medium text-zinc-500">Welcome pack to set out</h2>
-              <ul className={card("flex list-inside list-disc flex-col gap-1 p-4 text-sm")}>
-                {pack.map((item) => (
-                  <li key={item.id}>{item.name}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {referencePhotos.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-medium text-zinc-500">
-                What it should look like ({referencePhotos.length})
-              </h2>
-              <PhotoGrid paths={referencePhotos} alt={title} gallery="reference" caption="What it should look like" />
-            </section>
-          )}
-          <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium text-zinc-500">Cleaning checklist</h2>
-            <CleaningChecklist extras={clean.property.checklistItems} noDishwasher={knownNoDishwasher(clean.property)} />
-          </section>
-          <ActionForm action={checkInClean.bind(null, clean.id)} className="flex flex-col gap-5">
+          </div>
+          <ActionForm action={checkInClean.bind(null, clean.id)} className="flex flex-col gap-5 lg:col-start-1">
             {/* A helper or a whole team may arrive: everyone on the clean is
                 paid for, so say how many before starting. Starts at whoever
                 came last time to this property. */}
@@ -393,215 +397,219 @@ export default async function CleanerCleanPage({
               I&apos;ve arrived, check in
             </PendingButton>
           </ActionForm>
-        </>
+        </div>
       )}
 
       {clean.status === "IN_PROGRESS" && (
-        <>
-          {clean.arrivedAt && (
-            <p className="text-sm text-zinc-600">
-              Checked in at {formatScheduledFor(clean.arrivedAt)}.
-            </p>
-          )}
-          {clean.log && (
-            <TeamSizeChange size={clean.log.teamSize} action={updateTeamSize.bind(null, clean.id)} />
-          )}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+          <div className="flex flex-col gap-6">
+            {clean.arrivedAt && (
+              <p className="text-sm text-zinc-600">
+                Checked in at {formatScheduledFor(clean.arrivedAt)}.
+              </p>
+            )}
+            {clean.log && (
+              <TeamSizeChange size={clean.log.teamSize} action={updateTeamSize.bind(null, clean.id)} />
+            )}
 
-          {/* Step 2 -- do the work, then the after shots. Before photos are only
-              for a place found in a bad state, so they sit folded away. */}
-          {stage === "Photos" && (
-            <>
-              {before.length === 0 && (
-                <DetailsCard summary="Found it in a bad state? Add before photos">
-                  <PhotoUploadStep
-                    action={uploadCleanPhotos.bind(null, clean.id, "BEFORE")}
-                    heading="Before photos"
-                    inCard
-                    hint="Only if the place was left in a bad condition or something is damaged. Photograph it as you found it, then use Report a problem below so the office hears about it. Skip this otherwise."
-                    submitLabel="Save before photos"
-                    pendingLabel="Saving…"
-                  />
-                </DetailsCard>
-              )}
-              <PhotoUploadStep
-                action={uploadCleanPhotos.bind(null, clean.id, "AFTER")}
-                heading="After photos"
-                hint={
-                  pack.length > 0
-                    ? "Once the turnover is done and the welcome pack is set out, photograph the finished result."
-                    : "Once the turnover is done, photograph the finished result."
-                }
-                submitLabel="Save after photos"
-                pendingLabel="Saving…"
-              />
-              {before.length > 0 && (
-                <section className="flex flex-col gap-2">
-                  <h2 className="text-sm font-medium text-zinc-500">Before ({before.length})</h2>
-                  <PhotoGrid paths={before} alt={title} gallery="visit" caption="Before" />
-                </section>
-              )}
-            </>
-          )}
-
-          {/* Step 3 -- what's on the shelf, one item at a time. Only reached
-              when the property actually has items configured; otherwise the
-              step is skipped entirely. */}
-          {stage === "Stock" && currentStockStep && (
-            <StockLevelStep
-              key={currentStockStep.level.stockItemId}
-              action={recordStockLevel.bind(null, clean.id, currentStockStep.level.stockItemId)}
-              itemName={currentStockStep.level.stockItem.name}
-              predicted={currentStockStep.band}
-              reason={currentStockStep.reason}
-              position={recordedStockItemIds.size + 1}
-              total={stockItems.length}
-              areaName={currentStockStep.areaName}
-              areaPosition={currentStockStep.areaPosition}
-              areaTotal={currentStockStep.areaTotal}
-              movedOn={currentStockStep.movedOn}
-            />
-          )}
-
-          {/* Step 4 -- the welcome pack, where the property has one, gone
-              through the same way as stock. */}
-          {stage === "Welcome" && nextInPack && (
-            <>
-              <StockLevelStep
-                key={nextInPack.id}
-                label="Welcome pack"
-                action={recordWelcomeLevel.bind(null, clean.id, nextInPack.id)}
-                itemName={nextInPack.name}
-                predicted={bandFromDb(nextInPack.band)}
-                reason="Based on what was last recorded, check what there is."
-                position={packRecorded + 1}
-                total={pack.length}
-                areaName={null}
-                areaPosition={0}
-                areaTotal={0}
-                movedOn={false}
-              />
-              <DetailsCard summary="Change what's in this pack">
-                <WelcomePackEditor
-                  items={pack}
-                  add={addMyWelcomeItem.bind(null, clean.property.id)}
-                  remove={removeMyWelcomeItem.bind(null, clean.property.id)}
-                  setLevel={setMyWelcomeLevel.bind(null, clean.property.id)}
-                />
-              </DetailsCard>
-            </>
-          )}
-
-          {/* Last step -- write it up and leave. */}
-          {stage === "Finish" && (
-            <>
-              <ActionForm
-                action={completeClean.bind(null, clean.id)}
-                className={card("flex flex-col gap-3 p-4")}
-              >
-                {clean.property.questions.length > 0 && (
-                  <div className="flex flex-col gap-3 border-b border-black/5 pb-4">
-                    <h2 className="text-sm font-medium">Questions for this property</h2>
-                    {clean.property.questions.map((q) => (
-                      <fieldset key={q.id} className="flex flex-col gap-2">
-                        <legend className="text-sm text-zinc-700">{q.text}</legend>
-                        <div className="flex gap-2">
-                          {(["yes", "no"] as const).map((value) => (
-                            <label key={value} className="flex-1">
-                              <input
-                                type="radio"
-                                name={questionField(q.id)}
-                                value={value}
-                                required
-                                className="peer sr-only"
-                              />
-                              <span className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-black/15 text-sm font-medium text-zinc-700 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-teal-700 peer-focus-visible:ring-offset-2">
-                                {value === "yes" ? "Yes" : "No"}
-                              </span>
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                    ))}
-                  </div>
+            {/* Step 2 -- do the work, then the after shots. Before photos are only
+                for a place found in a bad state, so they sit folded away. */}
+            {stage === "Photos" && (
+              <>
+                {before.length === 0 && (
+                  <DetailsCard summary="Found it in a bad state? Add before photos">
+                    <PhotoUploadStep
+                      action={uploadCleanPhotos.bind(null, clean.id, "BEFORE")}
+                      heading="Before photos"
+                      inCard
+                      hint="Only if the place was left in a bad condition or something is damaged. Photograph it as you found it, then use Report a problem below so the office hears about it. Skip this otherwise."
+                      submitLabel="Save before photos"
+                      pendingLabel="Saving…"
+                    />
+                  </DetailsCard>
                 )}
-                <div>
-                  <h2 className="text-sm font-medium">Notes</h2>
-                  <p className="mt-1 text-sm text-zinc-600">
-                    Last step: only if there&apos;s something worth flagging. Leave it blank otherwise.
-                  </p>
-                </div>
-                <textarea
-                  name="note"
-                  rows={4}
-                  placeholder="Anything that needs following up -- leave blank if nothing to report."
-                  className={inputCompact}
+                <PhotoUploadStep
+                  action={uploadCleanPhotos.bind(null, clean.id, "AFTER")}
+                  heading="After photos"
+                  hint={
+                    pack.length > 0
+                      ? "Once the turnover is done and the welcome pack is set out, photograph the finished result."
+                      : "Once the turnover is done, photograph the finished result."
+                  }
+                  submitLabel="Save after photos"
+                  pendingLabel="Saving…"
                 />
-                <SubmitButton pendingLabel="Completing…" size="lg" fullWidth>
-                  Check out &amp; complete
-                </SubmitButton>
-              </ActionForm>
-
-              <section className="flex flex-col gap-2">
                 {before.length > 0 && (
-                  <>
+                  <section className="flex flex-col gap-2">
                     <h2 className="text-sm font-medium text-zinc-500">Before ({before.length})</h2>
                     <PhotoGrid paths={before} alt={title} gallery="visit" caption="Before" />
-                  </>
+                  </section>
                 )}
-                <h2 className={`${before.length > 0 ? "mt-2 " : ""}text-sm font-medium text-zinc-500`}>After ({after.length})</h2>
-                <PhotoGrid paths={after} alt={title} gallery="visit" caption="After" />
-              </section>
-            </>
-          )}
+              </>
+            )}
 
-          {/* Kept to hand throughout -- worth checking back against mid-clean,
-              not just once before starting. Property details last: access
-              codes and quirks matter most on the doorstep, so once you're in
-              and working, the checklist and reference photos are what you're
-              actually reaching for first. */}
-          {/* Available at every step, not just one -- a problem can turn up
-              at any point in a turnover, and reporting it never blocks
-              carrying on. */}
-          <DetailsCard
-            summary={reportedHere.length > 0 ? `Report a problem (${reportedHere.length} reported)` : "Report a problem"}
-          >
-            <div className="flex flex-col gap-4">
-              {reportedHere.length > 0 && (
-                <section className="flex flex-col gap-2">
-                  <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase">Reported this visit</h3>
-                  <IssueList issues={reportedHere.map((i) => toIssueRow(i))} showSeverity={false} />
-                </section>
-              )}
-              <IssueForm
-                action={reportIssue.bind(null, clean.id)}
-                idPrefix="report"
-                submitLabel="Send report"
-                submitClassName={`w-full ${button("secondary", "lg")}`}
-                sentMessage="Sent. The office has been told. Add another if there's more."
+            {/* Step 3 -- what's on the shelf, one item at a time. Only reached
+                when the property actually has items configured; otherwise the
+                step is skipped entirely. */}
+            {stage === "Stock" && currentStockStep && (
+              <StockLevelStep
+                key={currentStockStep.level.stockItemId}
+                action={recordStockLevel.bind(null, clean.id, currentStockStep.level.stockItemId)}
+                itemName={currentStockStep.level.stockItem.name}
+                predicted={currentStockStep.band}
+                reason={currentStockStep.reason}
+                position={recordedStockItemIds.size + 1}
+                total={stockItems.length}
+                areaName={currentStockStep.areaName}
+                areaPosition={currentStockStep.areaPosition}
+                areaTotal={currentStockStep.areaTotal}
+                movedOn={currentStockStep.movedOn}
               />
-            </div>
-          </DetailsCard>
+            )}
 
-          {knownIssues.length > 0 && (
-            <DetailsCard summary={`Known issues (${knownIssues.length})`}>
-              <IssueList issues={knownIssues.map((i) => toIssueRow(i))} showSeverity={false} />
+            {/* Step 4 -- the welcome pack, where the property has one, gone
+                through the same way as stock. */}
+            {stage === "Welcome" && nextInPack && (
+              <>
+                <StockLevelStep
+                  key={nextInPack.id}
+                  label="Welcome pack"
+                  action={recordWelcomeLevel.bind(null, clean.id, nextInPack.id)}
+                  itemName={nextInPack.name}
+                  predicted={bandFromDb(nextInPack.band)}
+                  reason="Based on what was last recorded, check what there is."
+                  position={packRecorded + 1}
+                  total={pack.length}
+                  areaName={null}
+                  areaPosition={0}
+                  areaTotal={0}
+                  movedOn={false}
+                />
+                <DetailsCard summary="Change what's in this pack">
+                  <WelcomePackEditor
+                    items={pack}
+                    add={addMyWelcomeItem.bind(null, clean.property.id)}
+                    remove={removeMyWelcomeItem.bind(null, clean.property.id)}
+                    setLevel={setMyWelcomeLevel.bind(null, clean.property.id)}
+                  />
+                </DetailsCard>
+              </>
+            )}
+
+            {/* Last step -- write it up and leave. */}
+            {stage === "Finish" && (
+              <>
+                <ActionForm
+                  action={completeClean.bind(null, clean.id)}
+                  className={card("flex flex-col gap-3 p-4")}
+                >
+                  {clean.property.questions.length > 0 && (
+                    <div className="flex flex-col gap-3 border-b border-black/5 pb-4">
+                      <h2 className="text-sm font-medium">Questions for this property</h2>
+                      {clean.property.questions.map((q) => (
+                        <fieldset key={q.id} className="flex flex-col gap-2">
+                          <legend className="text-sm text-zinc-700">{q.text}</legend>
+                          <div className="flex gap-2">
+                            {(["yes", "no"] as const).map((value) => (
+                              <label key={value} className="flex-1">
+                                <input
+                                  type="radio"
+                                  name={questionField(q.id)}
+                                  value={value}
+                                  required
+                                  className="peer sr-only"
+                                />
+                                <span className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-black/15 text-sm font-medium text-zinc-700 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-teal-700 peer-focus-visible:ring-offset-2">
+                                  {value === "yes" ? "Yes" : "No"}
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      ))}
+                    </div>
+                  )}
+                  <div>
+                    <h2 className="text-sm font-medium">Notes</h2>
+                    <p className="mt-1 text-sm text-zinc-600">
+                      Last step: only if there&apos;s something worth flagging. Leave it blank otherwise.
+                    </p>
+                  </div>
+                  <textarea
+                    name="note"
+                    rows={4}
+                    placeholder="Anything that needs following up -- leave blank if nothing to report."
+                    className={inputCompact}
+                  />
+                  <SubmitButton pendingLabel="Completing…" size="lg" fullWidth>
+                    Check out &amp; complete
+                  </SubmitButton>
+                </ActionForm>
+
+                <section className="flex flex-col gap-2">
+                  {before.length > 0 && (
+                    <>
+                      <h2 className="text-sm font-medium text-zinc-500">Before ({before.length})</h2>
+                      <PhotoGrid paths={before} alt={title} gallery="visit" caption="Before" />
+                    </>
+                  )}
+                  <h2 className={`${before.length > 0 ? "mt-2 " : ""}text-sm font-medium text-zinc-500`}>After ({after.length})</h2>
+                  <PhotoGrid paths={after} alt={title} gallery="visit" caption="After" />
+                </section>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-6">
+            {/* Kept to hand throughout -- worth checking back against mid-clean,
+                not just once before starting. Property details last: access
+                codes and quirks matter most on the doorstep, so once you're in
+                and working, the checklist and reference photos are what you're
+                actually reaching for first. */}
+            {/* Available at every step, not just one -- a problem can turn up
+                at any point in a turnover, and reporting it never blocks
+                carrying on. */}
+            <DetailsCard
+              summary={reportedHere.length > 0 ? `Report a problem (${reportedHere.length} reported)` : "Report a problem"}
+            >
+              <div className="flex flex-col gap-4">
+                {reportedHere.length > 0 && (
+                  <section className="flex flex-col gap-2">
+                    <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase">Reported this visit</h3>
+                    <IssueList issues={reportedHere.map((i) => toIssueRow(i))} showSeverity={false} />
+                  </section>
+                )}
+                <IssueForm
+                  action={reportIssue.bind(null, clean.id)}
+                  idPrefix="report"
+                  submitLabel="Send report"
+                  submitClassName={`w-full ${button("secondary", "lg")}`}
+                  sentMessage="Sent. The office has been told. Add another if there's more."
+                />
+              </div>
             </DetailsCard>
-          )}
 
-          <DetailsCard summary="Cleaning checklist">
-            <CleaningChecklist extras={clean.property.checklistItems} noDishwasher={knownNoDishwasher(clean.property)} />
-          </DetailsCard>
+            {knownIssues.length > 0 && (
+              <DetailsCard summary={`Known issues (${knownIssues.length})`}>
+                <IssueList issues={knownIssues.map((i) => toIssueRow(i))} showSeverity={false} />
+              </DetailsCard>
+            )}
 
-          {referencePhotos.length > 0 && (
-            <DetailsCard summary={`Reference photos (${referencePhotos.length})`}>
-              <PhotoGrid paths={referencePhotos} alt={title} gallery="reference" caption="What it should look like" />
+            <DetailsCard summary="Cleaning checklist">
+              <CleaningChecklist extras={clean.property.checklistItems} noDishwasher={knownNoDishwasher(clean.property)} />
             </DetailsCard>
-          )}
 
-          <DetailsCard summary="Property details">
-            <PropertyDetails property={clean.property} showAmenities />
-          </DetailsCard>
-        </>
+            {referencePhotos.length > 0 && (
+              <DetailsCard summary={`Reference photos (${referencePhotos.length})`}>
+                <PhotoGrid paths={referencePhotos} alt={title} gallery="reference" caption="What it should look like" />
+              </DetailsCard>
+            )}
+
+            <DetailsCard summary="Property details">
+              <PropertyDetails property={clean.property} showAmenities />
+            </DetailsCard>
+          </div>
+        </div>
       )}
 
       {clean.status === "COMPLETED" && clean.log && (

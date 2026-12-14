@@ -106,7 +106,7 @@ export default async function AdminCalendarPage({
   const monthHref = (date: Date) => `/admin/cleans/calendar?month=${monthParam(date.getFullYear(), date.getMonth())}`;
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           Calendar
@@ -147,169 +147,171 @@ export default async function AdminCalendarPage({
         </p>
       )}
 
-      <div>
-        <div className="grid grid-cols-7 gap-1 text-center text-xs text-zinc-500">
-          {WEEKDAY_LABELS.map((label) => (
-            <div key={label} className="py-1">
-              {label}
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7 gap-1">
-          {grid.map(({ date, iso, inCurrentMonth }) => {
-            const live = (byDay.get(iso) ?? []).filter((c) => c.status !== "CANCELLED");
-            const off = offByDay.get(iso) ?? [];
-            const problem = live.some((c) => clashes(c, iso));
-            const unfilled = live.some(needsCleaner);
-            const isSelected = iso === selectedIso;
-            const summary = [
-              `${live.length} ${live.length === 1 ? "clean" : "cleans"}`,
-              off.length > 0 ? `unavailable: ${off.map((o) => o.name).join(", ")}` : "",
-              problem ? "a booked cleaner is unavailable" : "",
-              unfilled ? "a clean needs a cleaner" : "",
-            ]
-              .filter(Boolean)
-              .join(", ");
-            return (
-              <Link
-                key={iso}
-                href={`/admin/cleans/calendar?month=${month}&day=${iso}`}
-                scroll={false}
-                aria-label={`${date.getDate()} ${MONTH_LABELS[date.getMonth()]}: ${summary}`}
-                aria-current={isSelected ? "date" : undefined}
-                className={
-                  "flex min-h-16 min-w-0 flex-col gap-1 rounded-lg border bg-surface p-1 text-left transition-colors sm:min-h-28 sm:p-1.5 " +
-                  (isSelected
-                    ? "border-teal-700 ring-2 ring-teal-700"
-                    : problem
-                      ? "border-rose-300"
-                      : "border-black/[0.06] hover:border-teal-600/40") +
-                  (inCurrentMonth ? "" : " opacity-40")
-                }
-              >
-                <span
-                  className={
-                    "flex h-5 w-5 items-center justify-center rounded-full text-xs " +
-                    (iso === todayIso ? "bg-teal-700 font-medium text-white" : "text-zinc-600")
-                  }
-                >
-                  {date.getDate()}
-                </span>
-
-                {/* A phone has room for counts only. */}
-                <span className="flex flex-col gap-0.5 sm:hidden">
-                  {live.length > 0 && (
-                    <span
-                      className={`rounded px-1 text-center text-[11px] ${
-                        problem
-                          ? "bg-rose-100 text-rose-800"
-                          : unfilled
-                            ? "bg-amber-100 text-amber-900"
-                            : "bg-teal-50 text-teal-900"
-                      }`}
-                    >
-                      {live.length}
-                    </span>
-                  )}
-                  {off.length > 0 && (
-                    <span className="rounded bg-zinc-200 px-1 text-center text-[11px] text-zinc-700">
-                      {off.length} off
-                    </span>
-                  )}
-                </span>
-
-                <span className="hidden min-w-0 flex-col gap-0.5 sm:flex">
-                  {live.slice(0, NAMED_PER_DAY).map((c) => (
-                    <span
-                      key={c.id}
-                      className={`truncate rounded px-1 text-[11px] leading-4 ${
-                        clashes(c, iso)
-                          ? "bg-rose-100 text-rose-800"
-                          : needsCleaner(c) || toDecide(c)
-                            ? "bg-amber-100 text-amber-900"
-                            : c.status === "COMPLETED"
-                              ? "bg-emerald-50 text-emerald-800"
-                              : "bg-teal-50 text-teal-900"
-                      }`}
-                    >
-                      {timeOf(c.scheduledFor!)} {propertyDisplayName(c.property)}
-                    </span>
-                  ))}
-                  {live.length > NAMED_PER_DAY && (
-                    <span className="px-1 text-[11px] text-zinc-500">+{live.length - NAMED_PER_DAY} more</span>
-                  )}
-                  {off.length > 0 && (
-                    <span className="truncate rounded bg-zinc-200 px-1 text-[11px] leading-4 text-zinc-700">
-                      Off: {off.map((o) => o.name).join(", ")}
-                    </span>
-                  )}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
-          <Key colour="bg-teal-100" label="Booked" />
-          <Key colour="bg-amber-200" label="Needs a cleaner or a decision" />
-          <Key colour="bg-emerald-200" label="Done" />
-          <Key colour="bg-zinc-300" label="Unavailable" />
-          <Key colour="bg-rose-300" label="Booked but unavailable" />
-        </p>
-      </div>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-zinc-900">{selectedLabel}</h2>
-
-        {selectedOff.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-zinc-600">Unavailable:</span>
-            {selectedOff.map((o) => (
-              <Link key={o.id} href={`/admin/cleaners/${o.id}`} className={badge("neutral")}>
-                {o.name}
-              </Link>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <div>
+          <div className="grid grid-cols-7 gap-1 text-center text-xs text-zinc-500">
+            {WEEKDAY_LABELS.map((label) => (
+              <div key={label} className="py-1">
+                {label}
+              </div>
             ))}
           </div>
-        )}
-
-        {selected.length === 0 ? (
-          <p className="text-sm text-zinc-600">No cleans on this day.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {selected.map((c) => (
-              <li key={c.id}>
+          <div className="grid grid-cols-7 gap-1">
+            {grid.map(({ date, iso, inCurrentMonth }) => {
+              const live = (byDay.get(iso) ?? []).filter((c) => c.status !== "CANCELLED");
+              const off = offByDay.get(iso) ?? [];
+              const problem = live.some((c) => clashes(c, iso));
+              const unfilled = live.some(needsCleaner);
+              const isSelected = iso === selectedIso;
+              const summary = [
+                `${live.length} ${live.length === 1 ? "clean" : "cleans"}`,
+                off.length > 0 ? `unavailable: ${off.map((o) => o.name).join(", ")}` : "",
+                problem ? "a booked cleaner is unavailable" : "",
+                unfilled ? "a clean needs a cleaner" : "",
+              ]
+                .filter(Boolean)
+                .join(", ");
+              return (
                 <Link
-                  href={`/admin/cleans/${c.id}?from=calendar&month=${month}&day=${selectedIso}`}
-                  className={card("flex items-center justify-between gap-3 p-3.5")}
+                  key={iso}
+                  href={`/admin/cleans/calendar?month=${month}&day=${iso}`}
+                  scroll={false}
+                  aria-label={`${date.getDate()} ${MONTH_LABELS[date.getMonth()]}: ${summary}`}
+                  aria-current={isSelected ? "date" : undefined}
+                  className={
+                    "flex min-h-16 min-w-0 flex-col gap-1 rounded-lg border bg-surface p-1 text-left transition-colors sm:min-h-28 sm:p-1.5 " +
+                    (isSelected
+                      ? "border-teal-700 ring-2 ring-teal-700"
+                      : problem
+                        ? "border-rose-300"
+                        : "border-black/[0.06] hover:border-teal-600/40") +
+                    (inCurrentMonth ? "" : " opacity-40")
+                  }
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{propertyDisplayName(c.property)}</span>
-                    <span className="block text-sm text-zinc-600">
-                      {timeOf(c.scheduledFor!) || "Any time"} · {c.assignedTo?.name ?? "Unassigned"}
-                    </span>
-                    {toDecide(c) && (
-                      <span className="block text-sm text-amber-800">
-                        Same guest staying on? Open it to keep or remove it.
+                  <span
+                    className={
+                      "flex h-5 w-5 items-center justify-center rounded-full text-xs " +
+                      (iso === todayIso ? "bg-teal-700 font-medium text-white" : "text-zinc-600")
+                    }
+                  >
+                    {date.getDate()}
+                  </span>
+
+                  {/* A phone has room for counts only. */}
+                  <span className="flex flex-col gap-0.5 sm:hidden">
+                    {live.length > 0 && (
+                      <span
+                        className={`rounded px-1 text-center text-[11px] ${
+                          problem
+                            ? "bg-rose-100 text-rose-800"
+                            : unfilled
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-teal-50 text-teal-900"
+                        }`}
+                      >
+                        {live.length}
                       </span>
                     )}
-                    {clashes(c, selectedIso) && (
-                      <span className="block text-sm text-rose-700">
-                        {c.assignedTo?.name} is unavailable this day. Open it to give it to someone else.
+                    {off.length > 0 && (
+                      <span className="rounded bg-zinc-200 px-1 text-center text-[11px] text-zinc-700">
+                        {off.length} off
                       </span>
                     )}
                   </span>
-                  <span className={`shrink-0 ${badge(needsCleaner(c) ? "warning" : CLEAN_STATUS_TONES[c.status])}`}>
-                    {needsCleaner(c) ? "Needs a cleaner" : CLEAN_STATUS_LABELS[c.status]}
+
+                  <span className="hidden min-w-0 flex-col gap-0.5 sm:flex">
+                    {live.slice(0, NAMED_PER_DAY).map((c) => (
+                      <span
+                        key={c.id}
+                        className={`truncate rounded px-1 text-[11px] leading-4 ${
+                          clashes(c, iso)
+                            ? "bg-rose-100 text-rose-800"
+                            : needsCleaner(c) || toDecide(c)
+                              ? "bg-amber-100 text-amber-900"
+                              : c.status === "COMPLETED"
+                                ? "bg-emerald-50 text-emerald-800"
+                                : "bg-teal-50 text-teal-900"
+                        }`}
+                      >
+                        {timeOf(c.scheduledFor!)} {propertyDisplayName(c.property)}
+                      </span>
+                    ))}
+                    {live.length > NAMED_PER_DAY && (
+                      <span className="px-1 text-[11px] text-zinc-500">+{live.length - NAMED_PER_DAY} more</span>
+                    )}
+                    {off.length > 0 && (
+                      <span className="truncate rounded bg-zinc-200 px-1 text-[11px] leading-4 text-zinc-700">
+                        Off: {off.map((o) => o.name).join(", ")}
+                      </span>
+                    )}
                   </span>
                 </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+              );
+            })}
+          </div>
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
+            <Key colour="bg-teal-100" label="Booked" />
+            <Key colour="bg-amber-200" label="Needs a cleaner or a decision" />
+            <Key colour="bg-emerald-200" label="Done" />
+            <Key colour="bg-zinc-300" label="Unavailable" />
+            <Key colour="bg-rose-300" label="Booked but unavailable" />
+          </p>
+        </div>
 
-        <Link href="/admin/cleans/new" className={`w-fit ${button("secondary", "sm")}`}>
-          Schedule a clean
-        </Link>
-      </section>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold text-zinc-900">{selectedLabel}</h2>
+
+          {selectedOff.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-zinc-600">Unavailable:</span>
+              {selectedOff.map((o) => (
+                <Link key={o.id} href={`/admin/cleaners/${o.id}`} className={badge("neutral")}>
+                  {o.name}
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {selected.length === 0 ? (
+            <p className="text-sm text-zinc-600">No cleans on this day.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {selected.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    href={`/admin/cleans/${c.id}?from=calendar&month=${month}&day=${selectedIso}`}
+                    className={card("flex items-center justify-between gap-3 p-3.5")}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{propertyDisplayName(c.property)}</span>
+                      <span className="block text-sm text-zinc-600">
+                        {timeOf(c.scheduledFor!) || "Any time"} · {c.assignedTo?.name ?? "Unassigned"}
+                      </span>
+                      {toDecide(c) && (
+                        <span className="block text-sm text-amber-800">
+                          Same guest staying on? Open it to keep or remove it.
+                        </span>
+                      )}
+                      {clashes(c, selectedIso) && (
+                        <span className="block text-sm text-rose-700">
+                          {c.assignedTo?.name} is unavailable this day. Open it to give it to someone else.
+                        </span>
+                      )}
+                    </span>
+                    <span className={`shrink-0 ${badge(needsCleaner(c) ? "warning" : CLEAN_STATUS_TONES[c.status])}`}>
+                      {needsCleaner(c) ? "Needs a cleaner" : CLEAN_STATUS_LABELS[c.status]}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <Link href="/admin/cleans/new" className={`w-fit ${button("secondary", "sm")}`}>
+            Schedule a clean
+          </Link>
+        </section>
+      </div>
     </div>
   );
 }

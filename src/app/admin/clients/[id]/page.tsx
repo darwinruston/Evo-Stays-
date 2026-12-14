@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireStaff, staffMetadataDb } from "@/lib/authz";
 import { Avatar } from "@/components/Avatar";
 import { propertyDisplayName } from "@/lib/address";
-import { button, card } from "@/lib/ui";
+import { button, card, cardGrid } from "@/lib/ui";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { getPmsAdapter } from "@/lib/pms/registry";
 
@@ -89,7 +89,7 @@ export default async function ClientDetailPage({
           <InfoTooltip text="Every cleaner designated on any property in this client's portfolio, deduped -- see a property's own page for which properties each one covers." />
         </h2>
         {cleaners.length > 0 ? (
-          <ul className="flex flex-col gap-2">
+          <ul className={cardGrid}>
             {cleaners.map((c) => (
               <li key={c.id}>
                 <Link
@@ -128,7 +128,7 @@ export default async function ClientDetailPage({
         {client.properties.length === 0 ? (
           <p className="text-sm text-zinc-600">No properties yet.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className={cardGrid}>
             {client.properties.map((p) => (
               <li key={p.id}>
                 <Link

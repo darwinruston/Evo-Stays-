@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireCleaner, cleanerPropertyWhere } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";
 import { PropertyCover } from "@/components/PropertyCover";
-import { card } from "@/lib/ui";
+import { card, cardGrid } from "@/lib/ui";
 
 export const metadata = { title: "Properties" };
 
@@ -28,7 +28,7 @@ export default async function CleanerPropertiesPage() {
           Nothing yet. Properties appear here once you&apos;re assigned a clean at them.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className={cardGrid}>
           {properties.map((p) => (
             <li key={p.id}>
               <Link
