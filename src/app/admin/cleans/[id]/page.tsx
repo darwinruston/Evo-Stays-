@@ -12,7 +12,7 @@ import { clearBilledHours, rescheduleClean, setCleanTeamSize, stopRepeating } fr
 import { formatMinutes, standardMinutes } from "@/lib/billedHours";
 import { ActionForm } from "@/components/ActionForm";
 import { CLEAN_FREQUENCY_LABELS } from "@/lib/cleanRepeat";
-import { CleanLogView } from "@/components/CleanLogView";
+import { CleanLogView, StockUsageGroup } from "@/components/CleanLogView";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
 import { badge, button, card, splitColumns } from "@/lib/ui";
 import { cleanPrep } from "@/lib/cleanPrep";
@@ -237,6 +237,9 @@ export default async function CleanDetailPage({
             )}
           </div>
 
+          {/* Beside the details, not down the page after the photos. */}
+          {clean.log?.stockUsage && <StockUsageGroup usage={clean.log.stockUsage} fill />}
+
           {clean.status === "PENDING" && (
             <section className="flex flex-col gap-2">
               <h2 className="text-sm font-medium text-zinc-500">Change day</h2>
@@ -279,7 +282,7 @@ export default async function CleanDetailPage({
           {clean.log && (
             <section className="flex flex-col gap-3">
               <h2 className="text-sm font-medium text-zinc-500">What happened</h2>
-              <CleanLogView log={clean.log} alt={propertyDisplayName(clean.property)} />
+              <CleanLogView log={clean.log} alt={propertyDisplayName(clean.property)} hideStock />
               {/* The invoice bills people x time, so how many cleaned matters. */}
               {clean.log.invoiceLine ? (
                 <p className="text-sm text-zinc-500">

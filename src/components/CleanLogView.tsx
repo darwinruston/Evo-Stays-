@@ -50,12 +50,12 @@ function PhotoGroup({ title, photos, alt }: { title: string; photos: LogPhoto[];
   );
 }
 
-function StockUsageGroup({ usage }: { usage: LogStockUsage[] }) {
+// Kept narrow, with a line between rows, so each level sits by its item even on
+// a wide screen. `fill` for when it has a column to itself.
+export function StockUsageGroup({ usage, fill = false }: { usage: LogStockUsage[]; fill?: boolean }) {
   if (usage.length === 0) return null;
   return (
-    // Kept narrow, with a line between rows, so each level sits by its item
-    // even on a wide screen.
-    <div className="flex max-w-sm flex-col gap-2">
+    <div className={`flex flex-col gap-2 ${fill ? "" : "max-w-sm"}`}>
       <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase">Stock checked</h3>
       <ul className={card("divide-y divide-black/5 px-4 py-1")}>
         {usage.map((u) => (
@@ -107,7 +107,7 @@ function AnswersGroup({ answers }: { answers: LogAnswer[] }) {
 // What actually happened on a turnover. Shown to staff, to the cleaner who
 // did it, and to the owning client -- there's nothing here a host shouldn't
 // see about their own property.
-export function CleanLogView({ log, alt }: { log: LogLike; alt: string }) {
+export function CleanLogView({ log, alt, hideStock = false }: { log: LogLike; alt: string; hideStock?: boolean }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="text-sm text-zinc-600">
@@ -129,7 +129,7 @@ export function CleanLogView({ log, alt }: { log: LogLike; alt: string }) {
       <PhotoGroup title="After" photos={log.photos.filter((p) => p.stage === "AFTER")} alt={alt} />
       {log.welcomeItems && <WelcomeGroup items={log.welcomeItems} />}
       {log.answers && <AnswersGroup answers={log.answers} />}
-      {log.stockUsage && <StockUsageGroup usage={log.stockUsage} />}
+      {log.stockUsage && !hideStock && <StockUsageGroup usage={log.stockUsage} />}
     </div>
   );
 }
