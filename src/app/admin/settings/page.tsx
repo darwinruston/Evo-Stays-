@@ -9,7 +9,9 @@ import { RegionFields } from "@/components/RegionFields";
 import { formatMoney, regionFor } from "@/lib/region";
 import { formatDateOnly, formatDateTime } from "@/lib/dateOnly";
 import { XeroSettings } from "./XeroSettings";
-import { updateModules, updateRegion } from "./actions";
+import { updateLeaveChecklist, updateModules, updateRegion } from "./actions";
+import { LEAVE_ITEMS_MAX, LEAVE_ITEM_MAX_LENGTH } from "@/lib/leaveChecklist";
+import { inputCompact } from "@/lib/ui";
 
 export const metadata = { title: "Settings" };
 
@@ -22,7 +24,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     getOrgModules(session.user.organizationId),
     prisma.organization.findUnique({
       where: { id: session.user.organizationId },
-      select: { name: true, businessType: true, country: true, currency: true },
+      select: { name: true, businessType: true, country: true, currency: true, leaveChecklist: true },
     }),
   ]);
 
@@ -90,6 +92,30 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
           <div>
             <SubmitButton pendingLabel="Saving…">Save settings</SubmitButton>
+          </div>
+        </form>
+
+        <form action={updateLeaveChecklist} className="flex flex-col gap-4 lg:col-start-1">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-medium text-zinc-500">Before they leave</h2>
+            <InfoTooltip text={`Cleaners answer yes or no to each of these on the last step of a clean, before they check out. One to a line, up to ${LEAVE_ITEMS_MAX}. You see the answers on the clean. Leave it empty to ask nothing. For questions about one property only, add them on that property.`} />
+          </div>
+          <div className={card("flex flex-col gap-2 p-4")}>
+            <label htmlFor="items" className="sr-only">
+              Things to check before leaving, one to a line
+            </label>
+            <textarea
+              id="items"
+              name="items"
+              rows={6}
+              maxLength={LEAVE_ITEMS_MAX * (LEAVE_ITEM_MAX_LENGTH + 2)}
+              defaultValue={(organization?.leaveChecklist ?? []).join("\n")}
+              placeholder="One to a line, for example: Left a clean tea towel out"
+              className={inputCompact}
+            />
+          </div>
+          <div>
+            <SubmitButton pendingLabel="Saving…">Save list</SubmitButton>
           </div>
         </form>
 

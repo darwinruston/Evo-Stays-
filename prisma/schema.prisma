@@ -101,6 +101,10 @@ model Organization {
   // Bookings coming in from a PMS or calendar links, as opposed to cleans
   // being added by hand.
   syncEnabled           Boolean          @default(true)
+  // The short list every cleaner is asked about, yes or no, just before they
+  // leave (see src/lib/leaveChecklist.ts). One list for the company, edited in
+  // Settings. Empty means nothing is asked.
+  leaveChecklist        String[]         @default(["Topped up the soap", "Topped up the tea, coffee and sugar", "Left a clean tea towel out", "Left a clean sponge out"])
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 

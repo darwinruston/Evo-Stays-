@@ -18,6 +18,7 @@ import { checkBilledMinutes, formatMinutes, parseBilledMinutes, standardMinutes 
 import { logAudit } from "@/lib/audit";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { questionField } from "@/lib/propertyQuestions";
+import { getLeaveChecklist, leaveField } from "@/lib/leaveChecklist";
 import { addWelcomeItemRecord, removeWelcomeItemRecord, setWelcomeItemLevelRecord } from "@/lib/welcomePackRecords";
 import type { ActionResult } from "@/lib/actionResult";
 import type { LaundryLoadFormState } from "@/components/LaundryLoadWizard";
@@ -400,6 +401,13 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
     return { error: "Answer the questions about this property before checking out." };
   }
 
+  // The company's own short list, asked of every visit: also a yes or a no each.
+  const leaveItems = await getLeaveChecklist(session.user.organizationId);
+  const leaveAnswers = leaveItems.map((text, i) => ({ text, reply: formData.get(leaveField(i)) }));
+  if (leaveAnswers.some((a) => a.reply !== "yes" && a.reply !== "no")) {
+    return { error: "Answer each question under Before you leave." };
+  }
+
   // Optional -- only worth writing when there's actually something to flag.
   const note = str(formData, "note");
 
@@ -432,13 +440,22 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
       data: { note, departedAt, billedMinutes },
     });
     await tx.cleanAnswer.createMany({
-      data: answers.map((a) => ({
-        organizationId: session.user.organizationId,
-        logId: clean.log!.id,
-        questionId: a.id,
-        questionText: a.text,
-        yes: a.reply === "yes",
-      })),
+      data: [
+        ...leaveAnswers.map((a) => ({
+          organizationId: session.user.organizationId,
+          logId: clean.log!.id,
+          questionId: null,
+          questionText: a.text,
+          yes: a.reply === "yes",
+        })),
+        ...answers.map((a) => ({
+          organizationId: session.user.organizationId,
+          logId: clean.log!.id,
+          questionId: a.id,
+          questionText: a.text,
+          yes: a.reply === "yes",
+        })),
+      ],
     });
     await tx.clean.update({ where: { id: cleanId }, data: { status: "COMPLETED" } });
   });
