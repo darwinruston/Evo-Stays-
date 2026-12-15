@@ -18,7 +18,7 @@ import { checkBilledMinutes, formatMinutes, parseBilledMinutes, standardMinutes 
 import { logAudit } from "@/lib/audit";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { questionField } from "@/lib/propertyQuestions";
-import { getLeaveChecklist, leaveField } from "@/lib/leaveChecklist";
+import { getLeaveChecklist, leaveField, leaveItemsFor } from "@/lib/leaveChecklist";
 import { addWelcomeItemRecord, removeWelcomeItemRecord, setWelcomeItemLevelRecord } from "@/lib/welcomePackRecords";
 import type { ActionResult } from "@/lib/actionResult";
 import type { LaundryLoadFormState } from "@/components/LaundryLoadWizard";
@@ -401,11 +401,18 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
     return { error: "Answer the questions about this property before checking out." };
   }
 
-  // The company's own short list, asked of every visit: also a yes or a no each.
-  const leaveItems = await getLeaveChecklist(session.user.organizationId);
-  const leaveAnswers = leaveItems.map((text, i) => ({ text, reply: formData.get(leaveField(i)) }));
+  // The short list for this property, asked of every visit: the company's own and
+  // what this property has, a yes or a no each.
+  const [leaveCompany, leaveProperty] = await Promise.all([
+    getLeaveChecklist(session.user.organizationId),
+    db.property.findUniqueOrThrow({ where: { id: clean.propertyId } }),
+  ]);
+  const leaveAnswers = leaveItemsFor(leaveCompany, leaveProperty, clean.guestCount).map((item) => ({
+    text: item.text,
+    reply: formData.get(leaveField(item.key)),
+  }));
   if (leaveAnswers.some((a) => a.reply !== "yes" && a.reply !== "no")) {
-    return { error: "Answer each question under Before you leave." };
+    return { error: "Answer each question under Before you leave. If the list has changed, reload the page." };
   }
 
   // Optional -- only worth writing when there's actually something to flag.

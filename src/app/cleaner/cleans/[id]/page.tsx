@@ -45,7 +45,7 @@ import { SafeImage } from "@/components/SafeImage";
 import { getOrgModules } from "@/lib/modules";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { questionField } from "@/lib/propertyQuestions";
-import { getLeaveChecklist, leaveField } from "@/lib/leaveChecklist";
+import { getLeaveChecklist, leaveField, leaveItemsFor } from "@/lib/leaveChecklist";
 import { WelcomePackEditor } from "@/components/WelcomePackEditor";
 import { TeamSizeStepper } from "@/components/TeamSizeStepper";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
@@ -110,15 +110,23 @@ function PhotoUploadStep({
 }
 
 // A yes or no that has to be answered, as two big buttons.
-function YesNoQuestion({ name, text }: { name: string; text: string }) {
+// `compact` puts the question and its two buttons on one line, for a longer list.
+function YesNoQuestion({ name, text, compact = false }: { name: string; text: string; compact?: boolean }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm text-zinc-700">{text}</legend>
-      <div className="flex gap-2">
+    <fieldset className={compact ? "flex items-center justify-between gap-3" : "flex flex-col gap-2"}>
+      <legend className={compact ? "sr-only" : "text-sm text-zinc-700"}>{text}</legend>
+      {compact && (
+        <span aria-hidden="true" className="min-w-0 text-sm text-zinc-700 [overflow-wrap:anywhere]">
+          {text}
+        </span>
+      )}
+      <div className={compact ? "flex shrink-0 gap-1.5" : "flex gap-2"}>
         {(["yes", "no"] as const).map((value) => (
-          <label key={value} className="flex-1">
+          <label key={value} className={compact ? "w-16" : "flex-1"}>
             <input type="radio" name={name} value={value} required className="peer sr-only" />
-            <span className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-black/15 text-sm font-medium text-zinc-700 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-teal-700 peer-focus-visible:ring-offset-2">
+            <span
+              className={`flex ${compact ? "h-10" : "h-11"} cursor-pointer items-center justify-center rounded-lg border border-black/15 text-sm font-medium text-zinc-700 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-teal-700 peer-focus-visible:ring-offset-2`}
+            >
               {value === "yes" ? "Yes" : "No"}
             </span>
           </label>
@@ -255,7 +263,10 @@ export default async function CleanerCleanPage({
       : false;
   const arrivedMs = (clean.log?.arrivedAt ?? clean.arrivedAt)?.getTime() ?? null;
   // The company's short list for just before they leave.
-  const leaveChecklist = clean.status === "IN_PROGRESS" ? await getLeaveChecklist(session.user.organizationId) : [];
+  const leaveChecklist =
+    clean.status === "IN_PROGRESS"
+      ? leaveItemsFor(await getLeaveChecklist(session.user.organizationId), clean.property, clean.guestCount)
+      : [];
 
   const stockModuleOn = (await getOrgModules(session.user.organizationId)).stock;
   // In walking order (the kitchen, then the kitchen cupboard, the bathroom...,
@@ -541,8 +552,8 @@ export default async function CleanerCleanPage({
                   {leaveChecklist.length > 0 && (
                     <div className="flex flex-col gap-3 border-b border-black/5 pb-4">
                       <h2 className="text-sm font-medium">Before you leave</h2>
-                      {leaveChecklist.map((item, i) => (
-                        <YesNoQuestion key={i} name={leaveField(i)} text={item} />
+                      {leaveChecklist.map((item) => (
+                        <YesNoQuestion key={item.key} name={leaveField(item.key)} text={item.text} compact />
                       ))}
                     </div>
                   )}

@@ -98,11 +98,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <form action={updateLeaveChecklist} className="flex flex-col gap-4 lg:col-start-1">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-medium text-zinc-500">Before they leave</h2>
-            <InfoTooltip text={`Cleaners answer yes or no to each of these on the last step of a clean, before they check out. One to a line, up to ${LEAVE_ITEMS_MAX}. You see the answers on the clean. Leave it empty to ask nothing. For questions about one property only, add them on that property.`} />
+            <InfoTooltip text={`Cleaners answer yes or no to each of these on the last step of a clean, before they check out, and you see the answers on the clean. These are asked at every property, one to a line, up to ${LEAVE_ITEMS_MAX}. On top of them, each property is asked about what it has, worked out from its details: its beds, bathrooms and sofa bed, a dishwasher, washing machine, hot tub, BBQ, garden, key safe and so on. Nothing to set up. For a question about one property only, add it on that property.`} />
           </div>
           <div className={card("flex flex-col gap-2 p-4")}>
             <label htmlFor="items" className="sr-only">
-              Things to check before leaving, one to a line
+              Things to check at every property before leaving, one to a line
             </label>
             <textarea
               id="items"
