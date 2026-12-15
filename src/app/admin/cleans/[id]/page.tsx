@@ -10,6 +10,7 @@ import { calendarDayKey, formatScheduledFor, formatScheduledForWithDay } from "@
 import { RescheduleClean } from "@/components/RescheduleClean";
 import { clearBilledHours, rescheduleClean, setCleanTeamSize, stopRepeating } from "../actions";
 import { formatMinutes, standardMinutes } from "@/lib/billedHours";
+import { formatCurrency, formatHours, visitHours } from "@/lib/invoices";
 import { ActionForm } from "@/components/ActionForm";
 import { CLEAN_FREQUENCY_LABELS } from "@/lib/cleanRepeat";
 import { CleanLogView, StockUsageGroup } from "@/components/CleanLogView";
@@ -76,10 +77,11 @@ export default async function CleanDetailPage({
           bathrooms: true,
           maxOccupancy: true,
           sofaBedSleeps: true,
+          minBillableHours: true,
           client: { select: { id: true, name: true } },
         },
       },
-      assignedTo: { select: { id: true, name: true } },
+      assignedTo: { select: { id: true, name: true, hourlyRate: true } },
       series: { select: { frequency: true, endedAt: true, endsOn: true } },
       syncedPmsReservation: { select: { guestName: true } },
       syncedBookingEvent: { select: { guestName: true } },
@@ -90,7 +92,7 @@ export default async function CleanDetailPage({
           stockUsage: { include: { stockItem: true } },
           answers: { orderBy: { createdAt: "asc" } },
           welcomeItems: { orderBy: { createdAt: "asc" } },
-          invoiceLine: { select: { id: true } },
+          invoiceLine: { select: { id: true, hours: true, amount: true, flatFee: true } },
         },
       },
       issues: {
@@ -102,6 +104,38 @@ export default async function CleanDetailPage({
   if (!clean) notFound();
 
   const prep = cleanPrep(clean.property, clean.guestCount);
+
+  // What the visit cost: the invoice line once it is on one, otherwise worked out
+  // the way an invoice would (see visitHours), so the two cannot disagree.
+  const cost = await costOfVisit();
+  async function costOfVisit(): Promise<{ value: string; detail: string } | null> {
+    const log = clean!.log;
+    if (!log?.arrivedAt || !log.departedAt || !clean!.assignedTo) return null;
+    const people = log.teamSize > 1 ? `${log.teamSize} people, ` : "";
+    if (log.invoiceLine) {
+      const line = log.invoiceLine;
+      return {
+        value: formatCurrency(line.amount),
+        detail: line.flatFee !== null ? "Flat fee, on an invoice" : `${people}${formatHours(line.hours)}, on an invoice`,
+      };
+    }
+    const fee = await db.propertyCleaner.findFirst({
+      where: { propertyId: clean!.property.id, cleanerId: clean!.assignedTo.id },
+      select: { flatFee: true },
+    });
+    const flatFee = fee?.flatFee ?? null;
+    const rate = clean!.assignedTo.hourlyRate;
+    if (flatFee !== null) return { value: formatCurrency(flatFee), detail: "Flat fee, not invoiced yet" };
+    if (rate === null) return { value: "No rate set", detail: "" };
+    const hours = visitHours(
+      { arrivedAt: log.arrivedAt, departedAt: log.departedAt, teamSize: log.teamSize, billedMinutes: log.billedMinutes },
+      clean!.property.minBillableHours,
+    );
+    return {
+      value: formatCurrency(hours * rate),
+      detail: `${people}${formatHours(hours)} at ${formatCurrency(rate)}/hr${log.billedMinutes !== null ? ", changed by the cleaner" : ""}, not invoiced yet`,
+    };
+  }
 
   // The other still-to-do cleans this cleaner has on the same day -- what
   // makes moving one to another day a live question. Fetched a day either
@@ -217,6 +251,15 @@ export default async function CleanDetailPage({
                 )}
               </span>
             </div>
+            {cost && (
+              <div className="flex justify-between gap-6 py-2 text-sm">
+                <span className="text-zinc-500">Cost</span>
+                <span className="text-right">
+                  <span className="font-medium">{cost.value}</span>
+                  {cost.detail && <span className="block text-xs text-zinc-500">{cost.detail}</span>}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between gap-6 py-2 text-sm">
               <span className="text-zinc-500">Guests</span>
               <span>{clean.guestCount ?? "Not set"}</span>

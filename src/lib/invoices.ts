@@ -60,6 +60,20 @@ export function formatHours(hours: number): string {
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
+// The hours a visit is billed for, everyone together: people x time, with a
+// property's minimum per person, or the cleaner's own figure where they lowered
+// it at check-out (see src/lib/billedHours.ts). Shared by the invoices and by
+// the cost shown on a clean, so the two cannot disagree.
+export function visitHours(
+  log: { arrivedAt: Date; departedAt: Date; teamSize: number; billedMinutes: number | null },
+  minBillableHours: number | null,
+): number {
+  if (log.billedMinutes !== null) return log.billedMinutes / 60;
+  const actualHours = (log.departedAt.getTime() - log.arrivedAt.getTime()) / 3600000;
+  const perPerson = minBillableHours !== null ? Math.max(actualHours, minBillableHours) : actualHours;
+  return perPerson * log.teamSize;
+}
+
 export type GenerateInvoicesResult = {
   createdInvoiceIds: string[];
   skippedCleanerNames: string[];
@@ -156,20 +170,13 @@ export async function generateInvoices(
     }
 
     const lines = group.logs.map((log) => {
-      const actualHours = (log.departedAt.getTime() - log.arrivedAt.getTime()) / 3600000;
-      // A property can set a floor on billable hours per visit so a
-      // cleaner who finishes quickly because the place was left tidy isn't
-      // penalised for it -- arrivedAt/departedAt still record the real
-      // visit, only the billed hours are topped up.
-      const perPerson =
-        group.minBillableHours !== null ? Math.max(actualHours, group.minBillableHours) : actualHours;
-      // A team is on the clock together, so hourly pay is for everyone on the
-      // clean: two people for an hour and a half is three billed hours. The
-      // minimum above is per person for the same reason. A flat fee below is
-      // the agreed price for the visit, so the team's size does not change it.
-      // A cleaner who lowered it at check-out (see src/lib/billedHours.ts) has
-      // given the paid time for everyone together, which replaces all of this.
-      const hours = log.billedMinutes !== null ? log.billedMinutes / 60 : perPerson * log.teamSize;
+      // A property can set a floor on billable hours per visit so a cleaner who
+      // finishes quickly because the place was left tidy isn't penalised for it
+      // -- arrivedAt/departedAt still record the real visit, only the billed
+      // hours are topped up. A team is on the clock together, so hourly pay is
+      // for everyone on the clean. A flat fee below is the agreed price for the
+      // visit, so the team's size does not change it.
+      const hours = visitHours(log, group.minBillableHours);
       return {
         organizationId: db.organizationId,
         cleanLogId: log.id,
