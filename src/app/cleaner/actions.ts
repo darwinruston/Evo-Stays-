@@ -14,6 +14,7 @@ import { bandToDb, isStockLevelBand } from "@/lib/stock";
 import { dayBounds, parseIsoDate, toIsoDate } from "@/lib/schedule";
 import { plannedArrivalFor } from "@/lib/arrival";
 import { parseTeamSize, TEAM_SIZE_MAX } from "@/lib/teamSize";
+import { checkBilledMinutes, formatMinutes, parseBilledMinutes, standardMinutes } from "@/lib/billedHours";
 import { logAudit } from "@/lib/audit";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { questionField } from "@/lib/propertyQuestions";
@@ -402,12 +403,33 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
   // Optional -- only worth writing when there's actually something to flag.
   const note = str(formData, "note");
 
+  const departedAt = new Date();
+
+  // A cleaner the office has switched this on for can lower the paid time. Only
+  // read when the boxes were opened, and only for someone it is switched on for,
+  // whatever the form says.
+  let billedMinutes: number | null = null;
+  let standard = 0;
+  const arrivedAt = clean.log.arrivedAt ?? clean.arrivedAt;
+  if (arrivedAt && (formData.has("billedHours") || formData.has("billedMins"))) {
+    const me = await db.user.findUnique({ where: { id: session.user.id }, select: { canAdjustHours: true } });
+    if (me?.canAdjustHours) {
+      standard = standardMinutes(arrivedAt, departedAt, clean.log.teamSize);
+      const checked = checkBilledMinutes(
+        parseBilledMinutes(formData.get("billedHours"), formData.get("billedMins")),
+        standard,
+      );
+      if ("error" in checked) return { error: checked.error };
+      billedMinutes = checked.minutes;
+    }
+  }
+
   // Same atomicity note as checkInClean above.
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.current_organization_id', ${session.user.organizationId}, TRUE)`;
     await tx.cleanLog.update({
       where: { id: clean.log!.id },
-      data: { note, departedAt: new Date() },
+      data: { note, departedAt, billedMinutes },
     });
     await tx.cleanAnswer.createMany({
       data: answers.map((a) => ({
@@ -420,6 +442,15 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
     });
     await tx.clean.update({ where: { id: cleanId }, data: { status: "COMPLETED" } });
   });
+
+  if (billedMinutes !== null) {
+    await logAudit(db, {
+      actorId: session.user.id,
+      entityType: "Clean",
+      entityId: cleanId,
+      summary: `Hours changed by the cleaner to ${formatMinutes(billedMinutes)} (everyone's time on site was ${formatMinutes(standard)})`,
+    });
+  }
 
   revalidatePath("/cleaner");
   revalidatePath(`/cleaner/cleans/${cleanId}`);

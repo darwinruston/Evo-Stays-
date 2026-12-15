@@ -16,6 +16,7 @@ import { linenNoticesFor } from "@/lib/linenNotify";
 import { notify, newCleanNotices, cleanEditNotices, cleanCancelledNotice } from "@/lib/notify";
 import { turnoverFor, isAtRisk, atRiskNotices } from "@/lib/turnover";
 import { parseTeamSize, TEAM_SIZE_MAX } from "@/lib/teamSize";
+import { formatMinutes } from "@/lib/billedHours";
 import { keepStayOnClean, removeStayOnClean, restoreStayOnClean } from "@/lib/stayOn";
 import { isOverdue } from "@/lib/overdue";
 
@@ -343,7 +344,7 @@ export async function setCleanTeamSize(cleanId: string, formData: FormData): Pro
 
   const clean = await db.clean.findUnique({
     where: { id: cleanId },
-    select: { log: { select: { id: true, teamSize: true, invoiceLine: { select: { id: true } } } } },
+    select: { log: { select: { id: true, teamSize: true, billedMinutes: true, invoiceLine: { select: { id: true } } } } },
   });
   if (!clean?.log) return { error: "This clean has no visit record yet." };
   if (clean.log.invoiceLine) {
@@ -351,12 +352,42 @@ export async function setCleanTeamSize(cleanId: string, formData: FormData): Pro
   }
   if (clean.log.teamSize === teamSize) return;
 
-  await db.cleanLog.update({ where: { id: clean.log.id }, data: { teamSize } });
+  // Hours the cleaner lowered were worked out for the old team, so they go back
+  // to the standard for the new one.
+  await db.cleanLog.update({ where: { id: clean.log.id }, data: { teamSize, billedMinutes: null } });
   await logAudit(db, {
     actorId: session.user.id,
     entityType: "Clean",
     entityId: cleanId,
-    summary: `Team size changed from ${clean.log.teamSize} to ${teamSize}`,
+    summary:
+      `Team size changed from ${clean.log.teamSize} to ${teamSize}` +
+      (clean.log.billedMinutes !== null ? `, hours back to the standard (were ${formatMinutes(clean.log.billedMinutes)})` : ""),
+  });
+
+  revalidatePath(`/admin/cleans/${cleanId}`);
+  revalidatePath(`/cleaner/cleans/${cleanId}`);
+}
+
+// Putting the hours back to the standard people x time on site, after the
+// cleaner lowered them. Until the visit is on an invoice.
+export async function clearBilledHours(cleanId: string): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+
+  const clean = await db.clean.findUnique({
+    where: { id: cleanId },
+    select: { log: { select: { id: true, billedMinutes: true, invoiceLine: { select: { id: true } } } } },
+  });
+  if (!clean?.log || clean.log.billedMinutes === null) return;
+  if (clean.log.invoiceLine) {
+    return { error: "This visit is already on an invoice. Adjust the hours on the invoice instead." };
+  }
+
+  await db.cleanLog.update({ where: { id: clean.log.id }, data: { billedMinutes: null } });
+  await logAudit(db, {
+    actorId: session.user.id,
+    entityType: "Clean",
+    entityId: cleanId,
+    summary: `Hours put back to the standard (the cleaner had changed them to ${formatMinutes(clean.log.billedMinutes)})`,
   });
 
   revalidatePath(`/admin/cleans/${cleanId}`);

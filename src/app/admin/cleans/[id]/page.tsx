@@ -8,7 +8,9 @@ import { propertyDisplayName } from "@/lib/address";
 import { CLEAN_STATUS_LABELS, isCleanFinished, CLEAN_STATUS_TONES } from "@/lib/cleans";
 import { calendarDayKey, formatScheduledFor, formatScheduledForWithDay } from "@/lib/schedule";
 import { RescheduleClean } from "@/components/RescheduleClean";
-import { rescheduleClean, setCleanTeamSize, stopRepeating } from "../actions";
+import { clearBilledHours, rescheduleClean, setCleanTeamSize, stopRepeating } from "../actions";
+import { formatMinutes, standardMinutes } from "@/lib/billedHours";
+import { ActionForm } from "@/components/ActionForm";
 import { CLEAN_FREQUENCY_LABELS } from "@/lib/cleanRepeat";
 import { CleanLogView } from "@/components/CleanLogView";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
@@ -286,6 +288,25 @@ export default async function CleanDetailPage({
                 </p>
               ) : (
                 <TeamSizeChange size={clean.log.teamSize} action={setCleanTeamSize.bind(null, clean.id)} staff />
+              )}
+              {/* A cleaner allowed to change their hours (one of a pair out
+                  watching the car, say) has given their own figure. */}
+              {clean.log.billedMinutes !== null && (
+                <ActionForm
+                  action={clearBilledHours.bind(null, clean.id)}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-600"
+                >
+                  <span>
+                    Paid time changed by the cleaner to <strong className="font-medium text-zinc-900">{formatMinutes(clean.log.billedMinutes)}</strong>
+                    {clean.log.arrivedAt && clean.log.departedAt
+                      ? ` (everyone on site: ${formatMinutes(standardMinutes(clean.log.arrivedAt, clean.log.departedAt, clean.log.teamSize))})`
+                      : ""}
+                    .
+                  </span>
+                  {!clean.log.invoiceLine && (
+                    <PendingButton className={button("ghost", "sm")}>Use the standard hours</PendingButton>
+                  )}
+                </ActionForm>
               )}
             </section>
           )}

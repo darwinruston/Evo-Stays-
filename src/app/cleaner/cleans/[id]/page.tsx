@@ -48,6 +48,8 @@ import { questionField } from "@/lib/propertyQuestions";
 import { WelcomePackEditor } from "@/components/WelcomePackEditor";
 import { TeamSizeStepper } from "@/components/TeamSizeStepper";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
+import { HoursCheck } from "@/components/HoursCheck";
+import { formatMinutes } from "@/lib/billedHours";
 
 export const metadata = { title: "Clean" };
 
@@ -224,6 +226,14 @@ export default async function CleanerCleanPage({
         })
       : null;
   const usualTeamSize = lastVisit?.teamSize ?? 1;
+
+  // Some cleaners can lower the paid time at check-out, for a pair where one
+  // steps out. The office switches it on person by person.
+  const canAdjustHours =
+    clean.status === "IN_PROGRESS"
+      ? ((await db.user.findUnique({ where: { id: session.user.id }, select: { canAdjustHours: true } }))?.canAdjustHours ?? false)
+      : false;
+  const arrivedMs = (clean.log?.arrivedAt ?? clean.arrivedAt)?.getTime() ?? null;
 
   const stockModuleOn = (await getOrgModules(session.user.organizationId)).stock;
   // In walking order (the kitchen, then the kitchen cupboard, the bathroom...,
@@ -503,6 +513,9 @@ export default async function CleanerCleanPage({
                   action={completeClean.bind(null, clean.id)}
                   className={card("flex flex-col gap-3 p-4")}
                 >
+                  {canAdjustHours && arrivedMs !== null && clean.log && (
+                    <HoursCheck arrivedAt={arrivedMs} teamSize={clean.log.teamSize} />
+                  )}
                   {clean.property.questions.length > 0 && (
                     <div className="flex flex-col gap-3 border-b border-black/5 pb-4">
                       <h2 className="text-sm font-medium">Questions for this property</h2>
@@ -616,6 +629,9 @@ export default async function CleanerCleanPage({
         <section className="flex flex-col gap-3 border-t border-black/5 pt-6">
           <h2 className="text-sm font-medium text-zinc-500">What you recorded</h2>
           <CleanLogView log={clean.log} alt={title} />
+          {clean.log.billedMinutes !== null && (
+            <p className="text-sm text-zinc-600">You changed the paid time to {formatMinutes(clean.log.billedMinutes)}.</p>
+          )}
           {reportedHere.length > 0 && (
             <>
               <h2 className="mt-2 text-sm font-medium text-zinc-500">Problems you reported</h2>

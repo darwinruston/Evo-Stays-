@@ -102,7 +102,7 @@ export async function generateInvoices(
     flatFee: number | null;
     propertyId: string;
     minBillableHours: number | null;
-    logs: { id: string; arrivedAt: Date; departedAt: Date; teamSize: number }[];
+    logs: { id: string; arrivedAt: Date; departedAt: Date; teamSize: number; billedMinutes: number | null }[];
   };
   const groups = new Map<string, Group>();
 
@@ -134,7 +134,13 @@ export async function generateInvoices(
       minBillableHours: log.clean.property.minBillableHours,
       logs: [],
     };
-    group.logs.push({ id: log.id, arrivedAt: log.arrivedAt!, departedAt: log.departedAt!, teamSize: log.teamSize });
+    group.logs.push({
+      id: log.id,
+      arrivedAt: log.arrivedAt!,
+      departedAt: log.departedAt!,
+      teamSize: log.teamSize,
+      billedMinutes: log.billedMinutes,
+    });
     groups.set(key, group);
   }
 
@@ -161,7 +167,9 @@ export async function generateInvoices(
       // clean: two people for an hour and a half is three billed hours. The
       // minimum above is per person for the same reason. A flat fee below is
       // the agreed price for the visit, so the team's size does not change it.
-      const hours = perPerson * log.teamSize;
+      // A cleaner who lowered it at check-out (see src/lib/billedHours.ts) has
+      // given the paid time for everyone together, which replaces all of this.
+      const hours = log.billedMinutes !== null ? log.billedMinutes / 60 : perPerson * log.teamSize;
       return {
         organizationId: db.organizationId,
         cleanLogId: log.id,
@@ -173,6 +181,7 @@ export async function generateInvoices(
         // are still recorded as the real visit.
         amount: group.flatFee ?? hours * group.hourlyRate!,
         flatFee: group.flatFee,
+        adjusted: log.billedMinutes !== null,
       };
     });
     const totalHours = lines.reduce((sum, l) => sum + l.hours, 0);

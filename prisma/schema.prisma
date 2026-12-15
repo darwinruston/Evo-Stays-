@@ -210,6 +210,10 @@ model User {
   // Property.syncHorizonDays never cutting anything off. Never bounds the
   // past -- overdue and completed work always still shows.
   scheduleHorizonDays  Int?
+  // Only meaningful for CLEANER. Lets them change the paid time at the end of
+  // a clean (see CleanLog.billedMinutes), for a pair where one steps out. Off
+  // unless the office switches it on for them.
+  canAdjustHours       Boolean                 @default(false)
   // Whether notifications (see Notification below) are also emailed, on top
   // of always appearing in the app. Only has any effect once SMTP is
   // configured -- see src/lib/email.ts.
@@ -770,6 +774,11 @@ model CleanLog {
   // bills people x time, so hourly pay scales with the team. See
   // src/lib/invoices.ts. Staff can correct it until the visit is invoiced.
   teamSize       Int                @default(1)
+  // Set when the cleaner lowered the paid time at check-out (see
+  // src/lib/billedHours.ts): everyone's time added together, in minutes. Empty
+  // means the standard people x time on site. Staff can put it back until the
+  // visit is invoiced.
+  billedMinutes  Int?
   photos         CleanPhoto[]
   stockUsage     StockUsageLog[]
   // The cleaner's answers to the property's own questions (see PropertyQuestion).

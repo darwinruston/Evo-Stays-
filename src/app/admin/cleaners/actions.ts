@@ -136,6 +136,24 @@ export async function updateCleanerScheduleHorizon(id: string, formData: FormDat
   revalidatePath(`/admin/cleaners/${id}`);
 }
 
+// Lets this cleaner change the paid time at the end of a clean (see
+// CleanLog.billedMinutes). Audited, as it affects what they are paid.
+export async function updateCleanerAdjustHours(id: string, formData: FormData) {
+  const { session, db } = await requireStaff();
+
+  const canAdjustHours = formData.get("canAdjustHours") === "on";
+  await db.user.update({ where: { id, role: "CLEANER" }, data: { canAdjustHours } });
+
+  await logAudit(db, {
+    actorId: session.user.id,
+    entityType: "Cleaner",
+    entityId: id,
+    summary: canAdjustHours ? "Allowed to change their hours at check-out" : "No longer allowed to change their hours at check-out",
+  });
+
+  revalidatePath(`/admin/cleaners/${id}`);
+}
+
 // Designates this cleaner as a regular/preferred worker for a property --
 // autoAssignCleaner (src/lib/autoAssign.ts) only ever picks from a
 // property's designated cleaners, never anyone else. A strong preference

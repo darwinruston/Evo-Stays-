@@ -15,7 +15,8 @@ import { propertyDisplayName, propertyFullName } from "@/lib/address";
 import { CleanList, type CleanRow } from "@/components/CleanList";
 import { formatCurrency } from "@/lib/invoices";
 import { formatDate } from "@/lib/schedule";
-import { badge, card } from "@/lib/ui";
+import { badge, button, card } from "@/lib/ui";
+import { PendingButton } from "@/components/PendingButton";
 import { isCleanFinished, sameDayCounts, sameDayLabel } from "@/lib/cleans";
 import { cleanPrep } from "@/lib/cleanPrep";
 import { turnoversFor } from "@/lib/turnover";
@@ -24,6 +25,7 @@ import {
   updateCleaner,
   updateCleanerRate,
   updateCleanerScheduleHorizon,
+  updateCleanerAdjustHours,
   assignCleanerProperty,
   removeCleanerProperty,
   reassignUpcomingCleans,
@@ -186,6 +188,25 @@ export default async function CleanerDetailPage({ params }: { params: Promise<{ 
               />
             </section>
           </div>
+
+          <section className={card("flex flex-col gap-2 p-4")}>
+            <h2 className="flex items-center gap-1.5 text-sm font-medium">
+              Changing their own hours
+              <InfoTooltip text="At the end of a clean this cleaner is shown how long everyone was there, and can lower the paid time, for example when one of a pair was out watching the car. It can only go down, you see every change on the clean and in the activity log, and you can put it back until the visit is invoiced." />
+            </h2>
+            <form action={updateCleanerAdjustHours.bind(null, cleaner.id)} className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-sm text-zinc-600">
+                <input
+                  type="checkbox"
+                  name="canAdjustHours"
+                  defaultChecked={cleaner.canAdjustHours}
+                  className="h-4 w-4 accent-teal-700"
+                />
+                Can change their hours at check-out
+              </label>
+              <PendingButton className={button("secondary", "sm")}>Save</PendingButton>
+            </form>
+          </section>
 
           <section className="flex flex-col gap-3">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
