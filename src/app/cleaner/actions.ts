@@ -18,7 +18,7 @@ import { checkBilledMinutes, formatMinutes, parseBilledMinutes, standardMinutes 
 import { logAudit } from "@/lib/audit";
 import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { questionField } from "@/lib/propertyQuestions";
-import { getLeaveChecklist, leaveField, leaveItemsFor } from "@/lib/leaveChecklist";
+import { getLeaveChecklist, leaveItemsFor } from "@/lib/leaveChecklist";
 import { addWelcomeItemRecord, removeWelcomeItemRecord, setWelcomeItemLevelRecord } from "@/lib/welcomePackRecords";
 import type { ActionResult } from "@/lib/actionResult";
 import type { LaundryLoadFormState } from "@/components/LaundryLoadWizard";
@@ -214,11 +214,11 @@ export async function uploadCleanPhotos(
 
 // Fetches this property's configured par levels -- what the stock step (and
 // the completeClean guard below) checks the cleaner's counts against.
-async function configuredStockItemIds(
+async function configuredStockItems(
   db: ScopedPrismaClient,
   propertyId: string,
   organizationId: string,
-): Promise<string[]> {
+): Promise<{ id: string; name: string }[]> {
   // A company that has switched stock tracking off has no stock step, so
   // nothing is owed before check-out whatever is still configured.
   if (!(await getOrgModules(organizationId)).stock) return [];
@@ -230,7 +230,9 @@ async function configuredStockItemIds(
     }),
   ]);
   // The same list the cleaner is walked through (see stockSuits).
-  return levels.filter((l) => stockSuits(l.stockItem.name, property)).map((l) => l.stockItemId);
+  return levels
+    .filter((l) => stockSuits(l.stockItem.name, property))
+    .map((l) => ({ id: l.stockItemId, name: l.stockItem.name }));
 }
 
 // One item, one tap: the cleaner picks (or confirms a pre-highlighted
@@ -374,7 +376,8 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
     return { error: "Add the after photos before checking out." };
   }
 
-  const itemIds = await configuredStockItemIds(db, clean.propertyId, session.user.organizationId);
+  const stockItems = await configuredStockItems(db, clean.propertyId, session.user.organizationId);
+  const itemIds = stockItems.map((i) => i.id);
   const recorded = new Set(clean.log.stockUsage.map((u) => u.stockItemId));
   if (itemIds.some((id) => !recorded.has(id))) {
     return { error: "Stock counts are needed before checking out." };
@@ -401,18 +404,18 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
     return { error: "Answer the questions about this property before checking out." };
   }
 
-  // The short list for this property, asked of every visit: the company's own and
-  // what this property has, a yes or a no each.
+  // The short list of supplies to leave out, read and confirmed with one button.
   const [leaveCompany, leaveProperty] = await Promise.all([
     getLeaveChecklist(session.user.organizationId),
     db.property.findUniqueOrThrow({ where: { id: clean.propertyId } }),
   ]);
-  const leaveAnswers = leaveItemsFor(leaveCompany, leaveProperty, clean.guestCount).map((item) => ({
-    text: item.text,
-    reply: formData.get(leaveField(item.key)),
-  }));
-  if (leaveAnswers.some((a) => a.reply !== "yes" && a.reply !== "no")) {
-    return { error: "Answer each question under Before you leave. If the list has changed, reload the page." };
+  const leaveItems = leaveItemsFor(
+    leaveCompany,
+    leaveProperty,
+    stockItems.map((i) => i.name),
+  );
+  if (leaveItems.length > 0 && formData.get("suppliesChecked") !== "1") {
+    return { error: "Tap I've got it on the list of supplies first." };
   }
 
   // Optional -- only worth writing when there's actually something to flag.
@@ -444,25 +447,16 @@ export async function completeClean(cleanId: string, formData: FormData): Promis
     await tx.$executeRaw`SELECT set_config('app.current_organization_id', ${session.user.organizationId}, TRUE)`;
     await tx.cleanLog.update({
       where: { id: clean.log!.id },
-      data: { note, departedAt, billedMinutes },
+      data: { note, departedAt, billedMinutes, suppliesCheckedAt: leaveItems.length > 0 ? departedAt : null },
     });
     await tx.cleanAnswer.createMany({
-      data: [
-        ...leaveAnswers.map((a) => ({
-          organizationId: session.user.organizationId,
-          logId: clean.log!.id,
-          questionId: null,
-          questionText: a.text,
-          yes: a.reply === "yes",
-        })),
-        ...answers.map((a) => ({
-          organizationId: session.user.organizationId,
-          logId: clean.log!.id,
-          questionId: a.id,
-          questionText: a.text,
-          yes: a.reply === "yes",
-        })),
-      ],
+      data: answers.map((a) => ({
+        organizationId: session.user.organizationId,
+        logId: clean.log!.id,
+        questionId: a.id,
+        questionText: a.text,
+        yes: a.reply === "yes",
+      })),
     });
     await tx.clean.update({ where: { id: cleanId }, data: { status: "COMPLETED" } });
   });

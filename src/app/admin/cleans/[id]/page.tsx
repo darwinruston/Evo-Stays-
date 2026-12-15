@@ -326,6 +326,11 @@ export default async function CleanDetailPage({
             <section className="flex flex-col gap-3">
               <h2 className="text-sm font-medium text-zinc-500">What happened</h2>
               <CleanLogView log={clean.log} alt={propertyDisplayName(clean.property)} hideStock />
+              {clean.log.suppliesCheckedAt && (
+                <p className="text-sm text-zinc-600">
+                  The cleaner confirmed the supplies were topped up and left out at {formatTimeOfDay(clean.log.suppliesCheckedAt)}.
+                </p>
+              )}
               {/* The invoice bills people x time, so how many cleaned matters. */}
               {clean.log.invoiceLine ? (
                 <p className="text-sm text-zinc-500">

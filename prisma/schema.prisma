@@ -783,6 +783,9 @@ model CleanLog {
   // means the standard people x time on site. Staff can put it back until the
   // visit is invoiced.
   billedMinutes  Int?
+  // When the cleaner pressed "I've got it" on the list of supplies to leave out
+  // before checking out (see src/lib/leaveChecklist.ts).
+  suppliesCheckedAt DateTime?
   photos         CleanPhoto[]
   stockUsage     StockUsageLog[]
   // The cleaner's answers to the property's own questions (see PropertyQuestion).

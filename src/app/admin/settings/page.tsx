@@ -98,7 +98,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <form action={updateLeaveChecklist} className="flex flex-col gap-4 lg:col-start-1">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-medium text-zinc-500">Before they leave</h2>
-            <InfoTooltip text={`Cleaners answer yes or no to each of these on the last step of a clean, before they check out, and you see the answers on the clean. These are asked at every property, one to a line, up to ${LEAVE_ITEMS_MAX}. On top of them, each property is asked about what it has, worked out from its details: its beds, bathrooms and sofa bed, a dishwasher, washing machine, hot tub, BBQ, garden, key safe and so on. Nothing to set up. For a question about one property only, add it on that property.`} />
+            <InfoTooltip text={`Cleaners see these as one short list on the last step of a clean, and press I've got it to carry on to checking out. You see on the clean that they did. These are shown at every property, one to a line, up to ${LEAVE_ITEMS_MAX}. On top of them, each property's list also covers the supplies guests use, worked out from what it has: loo roll for each bathroom, bin bags, washing-up liquid, and dishwasher tablets, laundry detergent, coffee pods, logs or BBQ fuel where it has those. Anything the property already counts as stock is not listed twice. Nothing to set up. For a question about one property only, add it on that property.`} />
           </div>
           <div className={card("flex flex-col gap-2 p-4")}>
             <label htmlFor="items" className="sr-only">

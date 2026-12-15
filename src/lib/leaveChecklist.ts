@@ -1,14 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { KEY_AMENITIES, hasAmenity, type PropertyAmenities } from "@/lib/amenities";
-import { parseAccessOptions } from "@/lib/accessOptions";
-import { cleanPrep } from "@/lib/cleanPrep";
 
-// The short list a cleaner is asked about just before they leave, answered yes
-// or no and kept with the visit like a property's own questions (see
-// CleanAnswer). It has two parts: the company's own list, the same for every
+// The short list shown to a cleaner just before they leave, to be read and
+// confirmed with one "I've got it" button (see LeaveGate). It has two parts: the company's own list, the same for every
 // property (Organization.leaveChecklist, edited in Settings; spelling-ok), and questions
-// worked out from what this property has, so nobody has to set a property up
-// for it.
+// worked out from what this property has: the things guests use up (loo roll,
+// dishwasher tablets, coffee pods...), so nobody has to set a property up for it.
 
 export const LEAVE_ITEM_MAX_LENGTH = 100;
 export const LEAVE_ITEMS_MAX = 12;
@@ -34,65 +31,70 @@ export async function getLeaveChecklist(organizationId: string): Promise<string[
 
 export type LeaveItem = { key: string; text: string };
 
-type LeaveProperty = PropertyAmenities & {
-  bedrooms: number | null;
-  bathrooms: number | null;
-  maxOccupancy: number | null;
-  sofaBedSleeps: number | null;
-  accessOptions: unknown;
-};
+type LeaveProperty = PropertyAmenities & { bathrooms: number | null };
 
-// What this property has, as questions. Only things known to be there are
-// asked about: a property whose amenities nobody has recorded just gets the
-// company's list and the bed and bathroom ones.
-export function propertyLeaveItems(property: LeaveProperty, guestCount: number | null): LeaveItem[] {
-  const items: LeaveItem[] = [];
-  const add = (key: string, text: string) => items.push({ key, text });
+// What guests use up, and so what to leave topped up, for the things this
+// property has. Each says what its stock item would be called, so it is not
+// asked twice where the property already counts that item on the stock step.
+const SUPPLIES: { key: string; needs?: string; covers: RegExp; text: (bathrooms: number) => string; when?: (bathrooms: number) => boolean }[] = [
+  {
+    key: "toilet-roll",
+    covers: /toilet\s*(roll|paper)|loo\s*roll/i,
+    when: (bathrooms) => bathrooms > 0,
+    text: (bathrooms) => (bathrooms > 1 ? "Spare toilet roll in every bathroom" : "Spare toilet roll in the bathroom"),
+  },
+  { key: "bin-bags", covers: /bin\s*(bags?|liners?)|rubbish\s*bags?/i, text: () => "Spare bin bags left out" },
+  { key: "washing-up", covers: /washing[\s-]?up|dish\s*soap/i, text: () => "Washing-up liquid topped up" },
+  {
+    key: "dishwasher-tablets",
+    needs: "dishwasher",
+    covers: /dish\s?washer|rinse[\s-]?aid|dish(washing)?\s(tablets?|tabs?|pods?|salt)|washing\s(tablets?|tabs?)/i,
+    text: () => "Dishwasher tablets left out",
+  },
+  {
+    key: "laundry",
+    needs: "washing-machine",
+    covers: /laundry|washing[\s-]?(powder|liquid|capsules?|gel)|fabric[\s-]?(softener|conditioner)/i,
+    text: () => "Laundry detergent left out",
+  },
+  {
+    key: "coffee-pods",
+    needs: "coffee-machine",
+    covers: /(coffee|espresso)|nespresso|tassimo|dolce[\s-]?gusto/i,
+    text: () => "Coffee pods or filters for the machine topped up",
+  },
+  {
+    key: "logs",
+    needs: "fireplace",
+    covers: /kindling|fire[\s-]?(wood|lighters?)|(fire|wood)[\s-]logs?\b|^logs\b/i,
+    text: () => "Logs and firelighters stocked",
+  },
+  {
+    key: "bbq-fuel",
+    needs: "bbq",
+    covers: /\bbbq\b|barbecue|barbeque|charcoal|lumpwood/i,
+    text: () => "BBQ charcoal or gas and lighters left out",
+  },
+];
+
+// What this property has, as questions about the supplies guests use. Only
+// things known to be there are asked about, and nothing the stock step already
+// asks (stockNames: the stock items the cleaner is walked through here).
+export function propertyLeaveItems(property: LeaveProperty, stockNames: string[]): LeaveItem[] {
+  const bathrooms = property.bathrooms ?? 0;
   const has = (id: string) => {
     const amenity = KEY_AMENITIES.find((a) => a.id === id);
     return !!amenity && hasAmenity(property, amenity);
   };
-  const prep = cleanPrep(property, guestCount);
-
-  if (prep.beds > 0) add("beds", prep.beds === 1 ? "Bed made with fresh linen" : "Beds made with fresh linen in every bedroom");
-  if (property.sofaBedSleeps) add("sofa-bed", prep.sofaBedNeeded ? "Sofa bed made up for this booking" : "Sofa bed folded away");
-  if (prep.bathrooms > 0) {
-    add("towels", prep.bathrooms === 1 ? "Fresh towels out in the bathroom" : "Fresh towels out in every bathroom");
-  }
-
-  if (has("dishwasher")) add("dishwasher", "Dishwasher run and emptied");
-  if (has("washing-machine") && has("tumble-dryer")) add("laundry-machines", "Washing machine and tumble dryer empty");
-  else if (has("washing-machine")) add("laundry-machines", "Washing machine empty");
-  else if (has("tumble-dryer")) add("laundry-machines", "Tumble dryer empty");
-  if (has("fridge")) add("fridge", "Fridge cleared of anything the guests left");
-  if (has("coffee-machine")) add("coffee-machine", "Coffee machine clean and ready to use");
-  if (has("iron")) add("iron", "Iron and ironing board put away");
-
-  if (has("hot-tub")) add("hot-tub", "Hot tub checked and its cover back on");
-  if (has("bbq")) add("bbq", "BBQ clean and covered");
-  if (has("fireplace")) add("fireplace", "Fireplace clear of ash");
-  if (has("garden") || has("balcony")) add("outside", "Garden or balcony tidy, furniture put back and doors locked");
-  if (has("ev-charger")) add("ev-charger", "EV charger cable coiled and put back");
-
-  const access = parseAccessOptions(property.accessOptions);
-  if (access.includes("KEY_SAFE") || access.includes("LOCKBOX")) {
-    add("key-safe", "Key safe or lockbox locked and the code scrambled");
-  } else if (access.includes("SMART_LOCK")) {
-    add("smart-lock", "Door locked and the keypad checked");
-  } else if (access.includes("KEY_NEST")) {
-    add("key-nest", "Key left for KeyNest as instructed");
-  } else if (access.includes("KEYS_FROM_OFFICE")) {
-    add("keys", "Keys returned or left as instructed");
-  }
-  return items;
+  return SUPPLIES.filter(
+    (s) =>
+      (!s.needs || has(s.needs)) &&
+      (!s.when || s.when(bathrooms)) &&
+      !stockNames.some((name) => s.covers.test(name)),
+  ).map((s) => ({ key: s.key, text: s.text(bathrooms) }));
 }
 
 // The whole list for one visit: the company's, then this property's own.
-export function leaveItemsFor(company: string[], property: LeaveProperty, guestCount: number | null): LeaveItem[] {
-  return [...company.map((text, i) => ({ key: `list-${i}`, text })), ...propertyLeaveItems(property, guestCount)];
-}
-
-// The form field one item's answer comes in under.
-export function leaveField(key: string): string {
-  return `leave-${key}`;
+export function leaveItemsFor(company: string[], property: LeaveProperty, stockNames: string[]): LeaveItem[] {
+  return [...company.map((text, i) => ({ key: `list-${i}`, text })), ...propertyLeaveItems(property, stockNames)];
 }
