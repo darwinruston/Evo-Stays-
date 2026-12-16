@@ -1170,6 +1170,8 @@ export async function saveInventory(propertyId: string, formData: FormData): Pro
   });
 
   revalidatePath(`/admin/properties/${propertyId}`);
+  // Save goes back to the overview. ✕, "Put back" and "all there" stay put.
+  if (formData.get("done") === "1") redirect(`/admin/properties/${propertyId}?tab=inventory&saved=1`);
 }
 
 // Something this property keeps that the standard list does not have.

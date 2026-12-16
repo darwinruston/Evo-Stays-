@@ -72,7 +72,7 @@ import { CleaningChecklist } from "@/components/CleaningChecklist";
 import { CHECKLIST_ROOM_MAX, CHECKLIST_TEXT_MAX, STANDARD_ROOMS } from "@/lib/cleaningChecklist";
 import { QUESTION_MAX } from "@/lib/propertyQuestions";
 import { WelcomePackEditor } from "@/components/WelcomePackEditor";
-import { InventoryEditor } from "@/components/InventoryEditor";
+import { InventoryEditor, InventoryView } from "@/components/InventoryEditor";
 import { buildInventory, inventoryGuests, shortBy } from "@/lib/inventory";
 import { setLaundryLoadCollected } from "../../laundry/actions";
 import { IssueList, toIssueRow } from "@/components/IssueList";
@@ -97,12 +97,12 @@ export default async function PropertyDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; amenities?: string }>;
+  searchParams: Promise<{ tab?: string; amenities?: string; edit?: string; saved?: string }>;
 }) {
   const { session, db } = await requireStaff();
   const modules = await getOrgModules(session.user.organizationId);
   const { id } = await params;
-  const { tab: tabParam, amenities: amenitiesResult } = await searchParams;
+  const { tab: tabParam, amenities: amenitiesResult, edit, saved } = await searchParams;
   const visibleTabs = TABS.filter(
     (t) => (t !== "billing" || modules.invoicing) && (t !== "syncing" || modules.sync),
   );
@@ -767,14 +767,17 @@ export default async function PropertyDetailPage({
         </div>
       )}
 
-      {tab === "inventory" && (
-        <InventoryEditor
-          items={inventory}
-          guests={inventoryGuests(property)}
-          save={saveInventory.bind(null, property.id)}
-          add={addInventoryItem.bind(null, property.id)}
-        />
-      )}
+      {tab === "inventory" &&
+        (edit ? (
+          <InventoryEditor
+            items={inventory}
+            guests={inventoryGuests(property)}
+            save={saveInventory.bind(null, property.id)}
+            add={addInventoryItem.bind(null, property.id)}
+          />
+        ) : (
+          <InventoryView items={inventory} editHref="?tab=inventory&edit=1" justSaved={saved === "1"} />
+        ))}
 
       {tab === "safety" && (
         <div className="flex flex-col gap-4">
