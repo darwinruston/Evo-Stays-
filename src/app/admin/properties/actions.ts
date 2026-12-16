@@ -1136,6 +1136,9 @@ export async function saveInventory(propertyId: string, formData: FormData): Pro
       need = wanted;
       have = counted;
     }
+    // The ✕ on a row, and "Put back" on one that was removed.
+    if (formData.get("remove") === item.ref) need = 0;
+    if (formData.get("restore") === item.ref) need = item.standard ?? 1;
     if (fill && have === null && need > 0) have = need;
 
     // Somebody's own item set to none is taken off the list.

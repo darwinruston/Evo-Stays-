@@ -41,6 +41,27 @@ function ItemRow({ item }: { item: InventoryItem }) {
           className={`${inputCompact} text-center ${short > 0 ? "border-amber-500" : ""}`}
         />
       </div>
+      {item.need > 0 ? (
+        <PendingButton
+          name="remove"
+          value={item.ref}
+          formNoValidate
+          aria-label={`Remove ${item.name}`}
+          title="Remove from this property"
+          className="h-8 w-8 shrink-0 rounded-md text-zinc-400 hover:bg-black/5 hover:text-red-600"
+        >
+          ✕
+        </PendingButton>
+      ) : (
+        <PendingButton
+          name="restore"
+          value={item.ref}
+          formNoValidate
+          className="shrink-0 rounded-md px-1 text-xs font-medium text-teal-800 underline underline-offset-2"
+        >
+          Put back
+        </PendingButton>
+      )}
     </li>
   );
 }
@@ -51,6 +72,7 @@ function ColumnLabels() {
       <span className="flex-1" />
       <span className="w-16 text-center">Should be</span>
       <span className="w-16 text-center">There</span>
+      <span className="w-8" />
     </div>
   );
 }
@@ -79,12 +101,17 @@ export function InventoryEditor({
   return (
     <div className="flex flex-col gap-6">
       <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-base font-medium">
           Inventory
           <InfoTooltip
-            text={`Starts as a standard list for a short let that sleeps ${guests}. Change "Should be" to suit this property, or set it to 0 for something it does not keep. Put what you count under "There" and save: anything below what it should be is marked as short.`}
+            text={`Starts as a standard list for a short let that sleeps ${guests}. Change "Should be" to suit this property, and press ✕ to remove something it does not keep. Put what you count under "There" and save: anything below what it should be is marked as short.`}
           />
         </h2>
+          <a href="#add-item" className={button("secondary", "sm")}>
+            Add an item
+          </a>
+        </div>
         <p className="mt-1 text-sm text-zinc-600">
           {counted.length} of {kept.length} counted
           {shortItems > 0 && `, ${shortItems} short`}
@@ -93,6 +120,11 @@ export function InventoryEditor({
       </div>
 
       <ActionForm action={save} className="flex flex-col gap-4">
+        {/* Pressing Enter in a box presses the first button in the form: this
+            one, so that it saves rather than removing the first item. */}
+        <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only">
+          Save
+        </button>
         <div className={columnsGrid}>
           {rooms.map((room) => (
             <section key={room} className={card("flex flex-col gap-1 p-4")}>
@@ -132,7 +164,7 @@ export function InventoryEditor({
         </div>
       </ActionForm>
 
-      <section className={card("flex flex-col gap-3 p-4")}>
+      <section id="add-item" className={card("flex scroll-mt-24 flex-col gap-3 p-4")}>
         <h3 className="text-sm font-medium">Add something else</h3>
         <ActionForm action={add} className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-zinc-500">
