@@ -1,0 +1,159 @@
+import { ActionForm } from "@/components/ActionForm";
+import { PendingButton } from "@/components/PendingButton";
+import { InfoTooltip } from "@/components/InfoTooltip";
+import { INVENTORY_NAME_MAX, INVENTORY_QUANTITY_MAX, INVENTORY_ROOMS, shortBy, type InventoryItem } from "@/lib/inventory";
+import { button, card, columnsGrid, inputCompact } from "@/lib/ui";
+import { formatDateOnly } from "@/lib/dateOnly";
+import type { ActionResult } from "@/lib/actionResult";
+
+type Action = (formData: FormData) => Promise<ActionResult>;
+
+function ItemRow({ item }: { item: InventoryItem }) {
+  const short = shortBy(item);
+  return (
+    <li className="flex items-center gap-2 py-1.5">
+      <span className="min-w-0 flex-1 text-sm text-zinc-700 [overflow-wrap:anywhere]">
+        {item.name}
+        {short > 0 && <span className="ml-2 whitespace-nowrap text-xs font-medium text-amber-700">{short} short</span>}
+      </span>
+      <div className="w-16 shrink-0">
+        <input
+          type="number"
+          inputMode="numeric"
+          name={`need.${item.ref}`}
+          min={0}
+          max={INVENTORY_QUANTITY_MAX}
+          defaultValue={item.need}
+          aria-label={`How many ${item.name} there should be`}
+          className={`${inputCompact} text-center text-zinc-500`}
+        />
+      </div>
+      <div className="w-16 shrink-0">
+        <input
+          type="number"
+          inputMode="numeric"
+          name={`have.${item.ref}`}
+          min={0}
+          max={INVENTORY_QUANTITY_MAX}
+          defaultValue={item.have ?? ""}
+          placeholder="-"
+          aria-label={`How many ${item.name} are there`}
+          className={`${inputCompact} text-center ${short > 0 ? "border-amber-500" : ""}`}
+        />
+      </div>
+    </li>
+  );
+}
+
+function ColumnLabels() {
+  return (
+    <div className="flex gap-2 text-xs text-zinc-500">
+      <span className="flex-1" />
+      <span className="w-16 text-center">Should be</span>
+      <span className="w-16 text-center">There</span>
+    </div>
+  );
+}
+
+export function InventoryEditor({
+  items,
+  guests,
+  save,
+  add,
+}: {
+  items: InventoryItem[];
+  guests: number;
+  save: Action;
+  add: Action;
+}) {
+  const kept = items.filter((i) => i.need > 0);
+  const notKept = items.filter((i) => i.need === 0);
+  const counted = kept.filter((i) => i.have !== null);
+  const shortItems = kept.filter((i) => shortBy(i) > 0).length;
+  const lastCounted = counted.reduce<Date | null>(
+    (latest, i) => (i.countedAt && (!latest || i.countedAt > latest) ? i.countedAt : latest),
+    null,
+  );
+  const rooms = INVENTORY_ROOMS.filter((room) => kept.some((i) => i.room === room));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h2 className="flex items-center gap-1.5 text-base font-medium">
+          Inventory
+          <InfoTooltip
+            text={`Starts as a standard list for a short let that sleeps ${guests}. Change "Should be" to suit this property, or set it to 0 for something it does not keep. Put what you count under "There" and save: anything below what it should be is marked as short.`}
+          />
+        </h2>
+        <p className="mt-1 text-sm text-zinc-600">
+          {counted.length} of {kept.length} counted
+          {shortItems > 0 && `, ${shortItems} short`}
+          {lastCounted && `. Last counted ${formatDateOnly(lastCounted)}`}
+        </p>
+      </div>
+
+      <ActionForm action={save} className="flex flex-col gap-4">
+        <div className={columnsGrid}>
+          {rooms.map((room) => (
+            <section key={room} className={card("flex flex-col gap-1 p-4")}>
+              <h3 className="text-sm font-medium">{room}</h3>
+              <ColumnLabels />
+              <ul className="flex flex-col divide-y divide-black/5">
+                {kept
+                  .filter((i) => i.room === room)
+                  .map((item) => (
+                    <ItemRow key={item.ref} item={item} />
+                  ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        {notKept.length > 0 && (
+          <details className={card("p-4")}>
+            <summary className="cursor-pointer text-sm font-medium text-zinc-500">Not kept here ({notKept.length})</summary>
+            <div className="mt-2 max-w-md">
+              <ColumnLabels />
+              <ul className="flex flex-col divide-y divide-black/5">
+                {notKept.map((item) => (
+                  <ItemRow key={item.ref} item={item} />
+                ))}
+              </ul>
+            </div>
+          </details>
+        )}
+
+        {/* Stays in reach on a long list. */}
+        <div className="sticky bottom-0 z-[5] -mx-1 flex flex-wrap items-center gap-2 border-t border-black/5 bg-background px-1 py-3">
+          <PendingButton className={button("primary", "md")}>Save</PendingButton>
+          <PendingButton name="fill" value="1" className={button("secondary", "md")}>
+            Mark the rest as all there
+          </PendingButton>
+        </div>
+      </ActionForm>
+
+      <section className={card("flex flex-col gap-3 p-4")}>
+        <h3 className="text-sm font-medium">Add something else</h3>
+        <ActionForm action={add} className="flex flex-wrap items-end gap-2">
+          <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-zinc-500">
+            Item
+            <input name="name" required maxLength={INVENTORY_NAME_MAX} className={inputCompact} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-zinc-500">
+            Section
+            <select name="room" defaultValue="Other" className={inputCompact}>
+              {INVENTORY_ROOMS.map((room) => (
+                <option key={room}>{room}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex w-20 flex-col gap-1 text-xs text-zinc-500">
+            How many
+            <input type="number" name="need" min={1} max={INVENTORY_QUANTITY_MAX} defaultValue={1} className={inputCompact} />
+          </label>
+          <PendingButton className={button("secondary", "sm")}>Add</PendingButton>
+        </ActionForm>
+      </section>
+    </div>
+  );
+}

@@ -56,6 +56,8 @@ import {
   setSafetyCheckApplicable,
   addCustomSafetyCheck,
   removeCustomSafetyCheck,
+  addInventoryItem,
+  saveInventory,
 } from "../actions";
 import { AddSafetyCheckForm, SafetyCheckCard } from "@/components/SafetyCheckCard";
 import {
@@ -70,6 +72,8 @@ import { CleaningChecklist } from "@/components/CleaningChecklist";
 import { CHECKLIST_ROOM_MAX, CHECKLIST_TEXT_MAX, STANDARD_ROOMS } from "@/lib/cleaningChecklist";
 import { QUESTION_MAX } from "@/lib/propertyQuestions";
 import { WelcomePackEditor } from "@/components/WelcomePackEditor";
+import { InventoryEditor } from "@/components/InventoryEditor";
+import { buildInventory, inventoryGuests, shortBy } from "@/lib/inventory";
 import { setLaundryLoadCollected } from "../../laundry/actions";
 import { IssueList, toIssueRow } from "@/components/IssueList";
 import { sortIssuesByUrgency } from "@/lib/issues";
@@ -85,7 +89,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: property ? propertyDisplayName(property) : "Property" };
 }
 
-const TABS = ["overview", "checklist", "safety", "photos", "billing", "syncing"] as const;
+const TABS = ["overview", "checklist", "inventory", "safety", "photos", "billing", "syncing"] as const;
 type TabKey = (typeof TABS)[number];
 
 export default async function PropertyDetailPage({
@@ -122,6 +126,7 @@ export default async function PropertyDetailPage({
       checklistItems: { orderBy: { createdAt: "asc" } },
       questions: { orderBy: { createdAt: "asc" } },
       welcomeItems: { orderBy: { createdAt: "asc" } },
+      inventoryItems: true,
       safetyChecks: {
         orderBy: { createdAt: "asc" },
         include: {
@@ -225,6 +230,8 @@ export default async function PropertyDetailPage({
 
   const lowStockCount = modules.stock ? property.stockLevels.filter((l) => isRunningLow(l) && stockSuits(l.stockItem.name, property)).length : 0;
   const lowWelcomeCount = property.welcomeItems.filter(isRunningLow).length;
+  const inventory = buildInventory(property, property.inventoryItems);
+  const inventoryShort = inventory.filter((i) => shortBy(i) > 0).length;
   const syncFailing =
     modules.sync &&
     (property.pmsLastSyncError !== null || property.calendarFeeds.some((f) => f.lastSyncError !== null));
@@ -267,6 +274,7 @@ export default async function PropertyDetailPage({
       label: modules.stock ? "Checklist & stock" : "Checklist",
       alert: lowStockCount || undefined,
     },
+    { key: "inventory", label: "Inventory", alert: inventoryShort || undefined },
     { key: "safety", label: "Health & safety", alert: safetyAttention || undefined },
     { key: "photos", label: "Photos" },
     { key: "billing", label: "Billing" },
@@ -306,6 +314,11 @@ export default async function PropertyDetailPage({
               {lowWelcomeCount > 0 && (
                 <Link href="?tab=checklist" className={badge("warning")}>
                   {lowWelcomeCount} welcome pack {lowWelcomeCount === 1 ? "item" : "items"} running low
+                </Link>
+              )}
+              {inventoryShort > 0 && (
+                <Link href="?tab=inventory" className={badge("warning")}>
+                  {inventoryShort} inventory {inventoryShort === 1 ? "item" : "items"} short
                 </Link>
               )}
               {safetyAttention > 0 && (
@@ -752,6 +765,15 @@ export default async function PropertyDetailPage({
       </section>
       )}
         </div>
+      )}
+
+      {tab === "inventory" && (
+        <InventoryEditor
+          items={inventory}
+          guests={inventoryGuests(property)}
+          save={saveInventory.bind(null, property.id)}
+          add={addInventoryItem.bind(null, property.id)}
+        />
       )}
 
       {tab === "safety" && (

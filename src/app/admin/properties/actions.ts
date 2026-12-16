@@ -12,6 +12,13 @@ import { correctionsForSome, correctionsFrom } from "@/lib/amenities";
 import { syncAmenities } from "@/lib/pms/sync";
 import { areaName, followRenamedAreas, listAreas } from "@/lib/areas";
 import { requireStaff } from "@/lib/authz";
+import {
+  buildInventory,
+  INVENTORY_CUSTOM_MAX,
+  INVENTORY_NAME_MAX,
+  INVENTORY_QUANTITY_MAX,
+  INVENTORY_ROOMS,
+} from "@/lib/inventory";
 import { assertModule } from "@/lib/modules";
 import type { ActionResult } from "@/lib/actionResult";
 import { savePropertyPhotos, savePmsCoverPhoto } from "@/lib/uploads";
@@ -1097,4 +1104,98 @@ export async function refreshAmenities(propertyId: string) {
   revalidatePath("/admin/properties");
   // Said out loud: a button that quietly does nothing reads as broken.
   redirect(`/admin/properties/${propertyId}?amenities=${read ? "read" : "failed"}`);
+}
+
+// Saves the whole inventory form: how many there should be and how many were
+// counted, for every item on it. With "fill" pressed, anything left uncounted
+// is taken to be all there.
+export async function saveInventory(propertyId: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+  const organizationId = session.user.organizationId;
+
+  const property = await db.property.findUnique({ where: { id: propertyId }, include: { inventoryItems: true } });
+  if (!property) return { error: "That property no longer exists." };
+
+  const fill = formData.get("fill") === "1";
+  const now = new Date();
+  const rows: Prisma.PropertyInventoryItemCreateManyInput[] = [];
+
+  for (const item of buildInventory(property, property.inventoryItems)) {
+    let need = item.need;
+    let have = item.have;
+    const needRaw = formData.get(`need.${item.ref}`);
+    const haveRaw = formData.get(`have.${item.ref}`);
+    // An item that was not on the form is left as it was.
+    if (typeof needRaw === "string" && typeof haveRaw === "string") {
+      const parse = (raw: string) => (/^\d{1,3}$/.test(raw.trim()) ? Number(raw.trim()) : undefined);
+      const wanted = needRaw.trim() === "" ? (item.standard ?? item.need) : parse(needRaw);
+      const counted = haveRaw.trim() === "" ? null : parse(haveRaw);
+      if (wanted === undefined || counted === undefined) {
+        return { error: `Use whole numbers up to ${INVENTORY_QUANTITY_MAX} for ${item.name.toLowerCase()}.` };
+      }
+      need = wanted;
+      have = counted;
+    }
+    if (fill && have === null && need > 0) have = need;
+
+    // Somebody's own item set to none is taken off the list.
+    if (item.standard === null && need === 0) continue;
+    const expected = item.standard !== null && need === item.standard ? null : need;
+    // A standard item nobody has counted or changed needs no row.
+    if (item.standard !== null && expected === null && have === null) continue;
+
+    rows.push({
+      ...(item.rowId ? { id: item.rowId } : {}),
+      organizationId,
+      propertyId,
+      key: item.key,
+      room: item.room,
+      name: item.name,
+      expected,
+      quantity: have,
+      countedAt: have === null ? null : have === item.have ? (item.countedAt ?? now) : now,
+      ...(item.createdAt ? { createdAt: item.createdAt } : {}),
+    });
+  }
+
+  // Replaced as one, on the raw client: see checkInClean in the cleaner actions
+  // for why the organisation is set by hand.
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.current_organization_id', ${organizationId}, TRUE)`;
+    await tx.propertyInventoryItem.deleteMany({ where: { organizationId, propertyId } });
+    if (rows.length > 0) await tx.propertyInventoryItem.createMany({ data: rows });
+  });
+
+  revalidatePath(`/admin/properties/${propertyId}`);
+}
+
+// Something this property keeps that the standard list does not have.
+export async function addInventoryItem(propertyId: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+
+  const name = str(formData, "name");
+  if (!name) return { error: "Say what the item is." };
+  if (name.length > INVENTORY_NAME_MAX) return { error: `Keep the name under ${INVENTORY_NAME_MAX} characters.` };
+  const room = str(formData, "room");
+  if (!(INVENTORY_ROOMS as readonly string[]).includes(room ?? "")) return { error: "Pick a section." };
+  const need = Number(str(formData, "need") ?? 1);
+  if (!Number.isInteger(need) || need < 1 || need > INVENTORY_QUANTITY_MAX) {
+    return { error: `How many should there be? Use a whole number up to ${INVENTORY_QUANTITY_MAX}.` };
+  }
+
+  const property = await db.property.findUnique({ where: { id: propertyId }, include: { inventoryItems: true } });
+  if (!property) return { error: "That property no longer exists." };
+  const list = buildInventory(property, property.inventoryItems);
+  if (list.some((i) => i.name.toLowerCase() === name.toLowerCase())) {
+    return { error: "That is already on the list." };
+  }
+  if (list.filter((i) => i.standard === null).length >= INVENTORY_CUSTOM_MAX) {
+    return { error: `A property can have up to ${INVENTORY_CUSTOM_MAX} items of its own.` };
+  }
+
+  await db.propertyInventoryItem.create({
+    data: { organizationId: session.user.organizationId, propertyId, room: room!, name, expected: need },
+  });
+
+  revalidatePath(`/admin/properties/${propertyId}`);
 }

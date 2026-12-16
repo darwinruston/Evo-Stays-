@@ -139,6 +139,7 @@ model Organization {
   propertyQuestions     PropertyQuestion[]
   cleanAnswers          CleanAnswer[]
   welcomeItems          PropertyWelcomeItem[]
+  inventoryItems PropertyInventoryItem[]
   cleanWelcomeItems     CleanWelcomeItem[]
   propertySafetyChecks  PropertySafetyCheck[]
   tasks                 Task[]
@@ -597,6 +598,7 @@ model Property {
   checklistItems     PropertyChecklistItem[]
   questions          PropertyQuestion[]
   welcomeItems       PropertyWelcomeItem[]
+  inventoryItems PropertyInventoryItem[]
   safetyChecks       PropertySafetyCheck[]
   tasks              Task[]
   createdAt          DateTime                @default(now())
@@ -1456,6 +1458,29 @@ model CleanAnswer {
 
   @@index([organizationId])
   @@index([logId])
+}
+
+// What is at a property (crockery, cutlery, linen and so on) and how many.
+// Standard items only get a row once counted or changed; `key` is null for
+// something added by hand. See src/lib/inventory.ts.
+model PropertyInventoryItem {
+  id             String       @id @default(cuid())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  property       Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId     String
+  key            String?
+  room           String
+  name           String
+  // How many there should be, where that differs from the standard list.
+  expected       Int?
+  // How many were counted, or null if nobody has yet.
+  quantity       Int?
+  countedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([propertyId, key])
+  @@index([organizationId])
 }
 
 // One thing in a property's welcome pack, left out for each guest. Separate from
