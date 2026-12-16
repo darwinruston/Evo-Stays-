@@ -8,6 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { DesignatedPropertyRow } from "@/components/DesignatedPropertyRow";
 import { currencySymbol } from "@/lib/region";
 import { EditableNumberField } from "@/components/EditableNumberField";
+import { EditableToggle } from "@/components/EditableToggle";
 import { EditCleanerDetailsForm } from "@/components/EditCleanerDetailsForm";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { ReassignForm } from "@/components/ReassignForm";
@@ -15,8 +16,7 @@ import { propertyDisplayName, propertyFullName } from "@/lib/address";
 import { CleanList, type CleanRow } from "@/components/CleanList";
 import { formatCurrency } from "@/lib/invoices";
 import { formatDate } from "@/lib/schedule";
-import { badge, button, card } from "@/lib/ui";
-import { PendingButton } from "@/components/PendingButton";
+import { badge, card } from "@/lib/ui";
 import { isCleanFinished, sameDayCounts, sameDayLabel } from "@/lib/cleans";
 import { cleanPrep } from "@/lib/cleanPrep";
 import { turnoversFor } from "@/lib/turnover";
@@ -194,18 +194,14 @@ export default async function CleanerDetailPage({ params }: { params: Promise<{ 
               Changing their own hours
               <InfoTooltip text="At the end of a clean this cleaner is shown how long everyone was there, and can lower the paid time, for example when one of a pair was out watching the car. It can only go down, you see every change on the clean and in the activity log, and you can put it back until the visit is invoiced." />
             </h2>
-            <form action={updateCleanerAdjustHours.bind(null, cleaner.id)} className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm text-zinc-600">
-                <input
-                  type="checkbox"
-                  name="canAdjustHours"
-                  defaultChecked={cleaner.canAdjustHours}
-                  className="h-4 w-4 accent-teal-700"
-                />
-                Can change their hours at check-out
-              </label>
-              <PendingButton className={button("secondary", "sm")}>Save</PendingButton>
-            </form>
+            <EditableToggle
+              fieldName="canAdjustHours"
+              action={updateCleanerAdjustHours.bind(null, cleaner.id)}
+              value={cleaner.canAdjustHours}
+              label="Can change their hours at check-out"
+              onText="On: they can change their hours at check-out"
+              offText="Off: their hours are worked out for them"
+            />
           </section>
 
           <section className="flex flex-col gap-3">
