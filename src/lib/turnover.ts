@@ -18,6 +18,8 @@ export type Turnover = {
   // Next guests arrive on the same calendar day as this clean -- the
   // turnover has a hard deadline, not just a date.
   sameDay: boolean;
+  // The office set this time, and it is earlier than the usual check-in.
+  early: boolean;
 };
 
 // Used only to decide WHEN to raise an at-risk alert for a same-day
@@ -67,7 +69,7 @@ export async function turnoversFor(
   const earliest = Math.min(...scheduled.map((c) => c.scheduledFor.getTime()));
   const lowerBound = new Date(earliest - 24 * 60 * 60 * 1000);
 
-  const [events, reservations, properties] = await Promise.all([
+  const [events, reservations, properties, changed] = await Promise.all([
     db.syncedBookingEvent.findMany({
       where: { cancelled: false, checkIn: { gte: lowerBound }, feed: { propertyId: { in: propertyIds } } },
       select: { checkIn: true, feed: { select: { propertyId: true } } },
@@ -88,7 +90,13 @@ export async function turnoversFor(
       select: { checkIn: true, propertyId: true },
     }),
     db.property.findMany({ where: { id: { in: propertyIds } }, select: { id: true, checkInTime: true } }),
+    // Times the office has set for a particular clean's next guests.
+    db.clean.findMany({
+      where: { id: { in: scheduled.map((c) => c.id) }, guestArrivalAt: { not: null } },
+      select: { id: true, guestArrivalAt: true },
+    }),
   ]);
+  const setTimes = new Map(changed.map((c) => [c.id, c.guestArrivalAt!]));
 
   const checkInsByProperty = new Map<string, Date[]>();
   const add = (propertyId: string, checkIn: Date) => {
@@ -107,9 +115,26 @@ export async function turnoversFor(
     // The first check-in on or after the clean's own day. The booking that
     // created this clean checked in days earlier, so it can't match itself.
     const next = checkInsByProperty.get(clean.propertyId)?.find((checkIn) => calendarDay(checkIn) >= cleanDay);
+    const usualTime = checkInTimes.get(clean.propertyId) ?? null;
+    // A time set by the office stands while it is on the day the guests are
+    // booked (or there is no booking to say otherwise). If the booking has
+    // moved since, it no longer applies.
+    const set = setTimes.get(clean.id);
+    if (set && calendarDay(set) >= cleanDay && (!next || calendarDay(set) === calendarDay(next))) {
+      const usual = next ? resolveArrival(next, usualTime) : null;
+      const usualAt = usual?.known ? usual.at : new Date(set);
+      if (!usual?.known) usualAt.setHours(ASSUMED_CHECK_IN.hours, ASSUMED_CHECK_IN.minutes, 0, 0);
+      result.set(clean.id, {
+        nextArrival: set,
+        arrivalTimeKnown: true,
+        sameDay: calendarDay(set) === cleanDay,
+        early: set < usualAt,
+      });
+      continue;
+    }
     if (!next) continue;
-    const { at, known } = resolveArrival(next, checkInTimes.get(clean.propertyId) ?? null);
-    result.set(clean.id, { nextArrival: at, arrivalTimeKnown: known, sameDay: calendarDay(next) === cleanDay });
+    const { at, known } = resolveArrival(next, usualTime);
+    result.set(clean.id, { nextArrival: at, arrivalTimeKnown: known, sameDay: calendarDay(next) === cleanDay, early: false });
   }
   return result;
 }
@@ -151,7 +176,9 @@ export function turnoverLabel(t: Turnover, scheduledFor: Date): { text: string; 
   if (t.sameDay) {
     return {
       // "Same day", never "today": the list shows cleans weeks ahead too.
-      text: t.arrivalTimeKnown ? `Guests arrive same day at ${timeOfDay(t.nextArrival)}` : "Guests arrive same day",
+      text: t.arrivalTimeKnown
+        ? `${t.early ? "Early check-in: guests" : "Guests"} arrive same day at ${timeOfDay(t.nextArrival)}`
+        : "Guests arrive same day",
       urgent: true,
     };
   }

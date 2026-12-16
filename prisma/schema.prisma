@@ -363,6 +363,8 @@ enum NotificationKind {
   ARRIVAL_REMINDER
   // To a cleaner: the time you gave is nearly here, check in when you get there.
   CHECK_IN_REMINDER
+  // To a cleaner: the office changed when the next guests arrive.
+  GUEST_ARRIVAL_CHANGED
   // To staff: a property's health and safety check (gas safety, electrical
   // report...) is coming up for renewal, or has passed its date (see
   // PropertySafetyCheck and src/lib/safetyReminders.ts).
@@ -692,6 +694,10 @@ model Clean {
   // pass. Cleared whenever the clean is rescheduled -- a new date is a new
   // deadline, worth its own alert.
   atRiskNotifiedAt          DateTime?
+  // The check-in time the office has set for the next guests, for example when
+  // they asked to arrive early. Only used while it falls on the day they are
+  // booked (see turnoversFor).
+  guestArrivalAt            DateTime?
   // See StayOn above. stayOnWasSeen: the clean existed before it was held back,
   // so people may have seen it and need telling what happens to it.
   stayOn                    StayOn                @default(NONE)

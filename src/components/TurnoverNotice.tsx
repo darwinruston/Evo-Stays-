@@ -27,14 +27,14 @@ function ClockIcon({ className }: { className?: string }) {
 // aren't due the same day gets a quiet one-liner instead, or nothing.
 export function TurnoverNotice({ turnover, className = "" }: { turnover: Turnover; className?: string }) {
   if (!turnover.sameDay) {
-    return <p className={`text-sm text-zinc-500 ${className}`}>Next guests: {formatArrival(turnover)}</p>;
+    return <p className={`text-sm text-zinc-500 ${className}`}>Next guests: {formatArrival(turnover)}{turnover.early ? " (early check-in)" : ""}</p>;
   }
   const time = turnover.nextArrival.toLocaleTimeString(currentRegion().locale, { hour: "2-digit", minute: "2-digit" });
   return (
     <div className={`${card("flex items-center gap-3 border-2 border-zinc-900 p-4")} ${className}`}>
       <ClockIcon className="h-6 w-6 shrink-0" />
       <div>
-        <p className="text-sm font-semibold">Same-day turnover</p>
+        <p className="text-sm font-semibold">{turnover.early ? "Early check-in today" : "Same-day turnover"}</p>
         <p className="text-sm text-zinc-600">
           {!turnover.arrivalTimeKnown
             ? "Next guests arrive the same day. Finish as early as you can."

@@ -9,12 +9,12 @@ import { parseDateOnly } from "@/lib/dateOnly";
 import { createCleanRecord, CLEAN_STATUS_LABELS } from "@/lib/cleans";
 import { propertyDisplayName } from "@/lib/address";
 import { formatScheduledFor, isDateOnly, sameCalendarDay } from "@/lib/schedule";
-import { RESET_ARRIVAL } from "@/lib/arrival";
+import { plannedArrivalFor, RESET_ARRIVAL } from "@/lib/arrival";
 import { logAudit } from "@/lib/audit";
 import type { ActionResult } from "@/lib/actionResult";
 import { linenNoticesFor } from "@/lib/linenNotify";
 import { notify, newCleanNotices, cleanEditNotices, cleanCancelledNotice } from "@/lib/notify";
-import { turnoverFor, isAtRisk, atRiskNotices } from "@/lib/turnover";
+import { turnoverFor, isAtRisk, atRiskNotices, formatArrival } from "@/lib/turnover";
 import { parseTeamSize, TEAM_SIZE_MAX } from "@/lib/teamSize";
 import { formatMinutes } from "@/lib/billedHours";
 import { keepStayOnClean, removeStayOnClean, restoreStayOnClean } from "@/lib/stayOn";
@@ -431,4 +431,59 @@ export async function clearOverdueCleans(formData: FormData): Promise<ActionResu
   revalidatePath("/admin", "layout");
   revalidatePath("/cleaner", "layout");
   redirect(`/admin/cleans/overdue?cleared=${overdue.length}&as=${outcome}`);
+}
+
+// The office sets when this clean's next guests arrive, for example when they
+// have asked to check in early, or puts it back to the usual time. The cleaner
+// is told, and a same-day turnover is watched against the new time.
+export async function setGuestArrival(cleanId: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+
+  const clean = await db.clean.findFirst({
+    where: { id: cleanId },
+    include: { property: { select: { nickname: true, name: true, address: true } } },
+  });
+  if (!clean) return { error: "That clean no longer exists." };
+  if (!clean.scheduledFor || (clean.status !== "PENDING" && clean.status !== "IN_PROGRESS")) {
+    return { error: "The check-in time can only be changed on a clean that is still to be done." };
+  }
+
+  let guestArrivalAt: Date | null = null;
+  if (formData.get("reset") !== "1") {
+    const time = str(formData, "time") ?? "";
+    // On the day the guests are booked, or the day of the clean if no booking
+    // is on file.
+    const booked = await turnoverFor(db, clean);
+    guestArrivalAt = plannedArrivalFor(booked?.nextArrival ?? clean.scheduledFor, time);
+    if (!guestArrivalAt) return { error: "Enter the time the guests arrive." };
+  }
+  if ((clean.guestArrivalAt?.getTime() ?? null) === (guestArrivalAt?.getTime() ?? null)) return;
+
+  await db.clean.update({ where: { id: cleanId }, data: { guestArrivalAt, atRiskNotifiedAt: null } });
+
+  const after = await turnoverFor(db, clean);
+  const where = propertyDisplayName(clean.property);
+  const when = after ? formatArrival(after) : null;
+  await logAudit(db, {
+    actorId: session.user.id,
+    entityType: "Clean",
+    entityId: cleanId,
+    summary: guestArrivalAt ? `Guest check-in set to ${when}` : "Guest check-in put back to the usual time",
+  });
+  if (clean.assignedToId) {
+    await notify(db, [
+      {
+        userId: clean.assignedToId,
+        kind: "GUEST_ARRIVAL_CHANGED",
+        title: guestArrivalAt
+          ? `${after?.early ? "Guests arriving early" : "Check-in time changed"}: ${where}`
+          : `Check-in back to the usual time: ${where}`,
+        body: when ? `Next guests arrive ${when}.` : "There is no check-in time for the next guests now.",
+        href: `/cleaner/cleans/${cleanId}`,
+      },
+    ]);
+  }
+
+  revalidatePath("/admin", "layout");
+  revalidatePath("/cleaner", "layout");
 }

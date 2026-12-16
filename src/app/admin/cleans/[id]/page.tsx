@@ -8,7 +8,8 @@ import { propertyDisplayName } from "@/lib/address";
 import { CLEAN_STATUS_LABELS, isCleanFinished, CLEAN_STATUS_TONES } from "@/lib/cleans";
 import { calendarDayKey, formatScheduledFor, formatScheduledForWithDay } from "@/lib/schedule";
 import { RescheduleClean } from "@/components/RescheduleClean";
-import { clearBilledHours, rescheduleClean, setCleanTeamSize, stopRepeating } from "../actions";
+import { clearBilledHours, rescheduleClean, setCleanTeamSize, setGuestArrival, stopRepeating } from "../actions";
+import { EditableTime } from "@/components/EditableTime";
 import { formatMinutes, standardMinutes } from "@/lib/billedHours";
 import { formatCurrency, formatHours, visitHours } from "@/lib/invoices";
 import { ActionForm } from "@/components/ActionForm";
@@ -229,14 +230,20 @@ export default async function CleanDetailPage({
                 )}
               </div>
             )}
-            {turnover && (
-              <div className="flex justify-between gap-6 py-2 text-sm">
-                <span className="text-zinc-500">Next guests</span>
-                <span className="flex items-center gap-2">
-                  {turnover.sameDay && <span className={badge("warning")}>Same-day</span>}
-                  {formatArrival(turnover)}
-                  {!turnover.arrivalTimeKnown && <span className="text-zinc-400">(time not known)</span>}
-                </span>
+            {!isCleanFinished(clean.status) && clean.stayOn !== "ASK" && clean.scheduledFor && (
+              <div className="flex items-start justify-between gap-6 py-2 text-sm">
+                <span className="text-zinc-500">Next guests check in</span>
+                <EditableTime
+                  action={setGuestArrival.bind(null, clean.id)}
+                  value={turnover?.arrivalTimeKnown ? formatTimeOfDay(turnover.nextArrival) : ""}
+                  label="Guest check-in time"
+                  reset={clean.guestArrivalAt ? "Use the usual time" : undefined}
+                >
+                  {turnover?.early && <span className={badge("warning")}>Early</span>}
+                  {turnover?.sameDay && <span className={badge("warning")}>Same-day</span>}
+                  <span>{turnover ? formatArrival(turnover) : "No booking on file"}</span>
+                  {turnover && !turnover.arrivalTimeKnown && <span className="text-zinc-400">(time not known)</span>}
+                </EditableTime>
               </div>
             )}
             <div className="flex justify-between gap-6 py-2 text-sm">
