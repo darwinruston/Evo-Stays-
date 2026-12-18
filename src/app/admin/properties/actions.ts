@@ -21,7 +21,7 @@ import {
 } from "@/lib/inventory";
 import { assertModule } from "@/lib/modules";
 import type { ActionResult } from "@/lib/actionResult";
-import { savePropertyPhotos, savePmsCoverPhoto } from "@/lib/uploads";
+import { savePropertyPhotos, PMS_PHOTOS_MAX, savePmsPhotos } from "@/lib/uploads";
 import { bandToDb, isStockLevelBand } from "@/lib/stock";
 import { syncCalendarFeed } from "@/lib/icalSync";
 import { syncPmsListing } from "@/lib/pms/sync";
@@ -277,20 +277,22 @@ export async function addPropertyPhotos(id: string, formData: FormData): Promise
   revalidatePath(`/admin/properties/${id}`);
 }
 
-// Pulls this property's cover photo from its connected PMS on demand -- for
-// a property whose import silently failed to grab one
-// (PmsAdapter.fetchCoverPhotoUrl swallows any failure with no trace of why),
-// or one never run through the import flow at all (linked to a listing by
-// hand, e.g. from before the import feature existed). Adds the photo
-// without forcing it to be the cover if one's already set -- ensurePrimary
-// only promotes it when the property has none, so this can't silently
-// replace a photo staff already chose.
-export async function fetchPropertyPmsCoverPhoto(id: string): Promise<ActionResult> {
+// Pulls every photo this property's listing shows from its connected PMS, on
+// demand. Anything the property already has (the cover photo from the import,
+// or a photo added by hand) is skipped, so it is safe to press again after the
+// listing changes. New photos go in the listing's order, and the first becomes
+// the cover only if the property has none, so this cannot replace a photo
+// staff already chose.
+export async function fetchPropertyPmsPhotos(id: string): Promise<ActionResult | { notice: string }> {
   const { session, db } = await requireStaff();
 
   const property = await db.property.findUniqueOrThrow({
     where: { id },
-    select: { pmsListingId: true, client: { select: { pmsProvider: true, pmsCredentials: true } } },
+    select: {
+      pmsListingId: true,
+      images: { select: { path: true } },
+      client: { select: { pmsProvider: true, pmsCredentials: true } },
+    },
   });
   if (!property.pmsListingId) {
     return { error: "This property isn't linked to a PMS listing." };
@@ -300,33 +302,51 @@ export async function fetchPropertyPmsCoverPhoto(id: string): Promise<ActionResu
   }
 
   const adapter = getPmsAdapter(property.client.pmsProvider);
-  if (!adapter.fetchCoverPhotoUrl) {
-    return { error: `${adapter.displayName} doesn't support fetching a cover photo yet.` };
+  if (!adapter.fetchPhotoUrls) {
+    return { error: `${adapter.displayName} doesn't support fetching photos yet.` };
   }
 
   const credentials = decryptPmsCredentials(property.client.pmsCredentials);
-  const photoUrl = await adapter.fetchCoverPhotoUrl(credentials, property.pmsListingId);
-  if (!photoUrl) {
-    return { error: `${adapter.displayName} doesn't have a cover photo for this listing.` };
+  const urls = await adapter.fetchPhotoUrls(credentials, property.pmsListingId);
+  if (!urls || urls.length === 0) {
+    return { error: `${adapter.displayName} doesn't have any photos for this listing.` };
   }
 
-  // The download is the one step here that can fail for reasons outside the
+  // The downloads are the one step here that can fail for reasons outside the
   // app (the PMS's image host, the network). The detail goes to the server
   // log; the person gets something they can act on.
-  let photoPath: string;
+  let result: Awaited<ReturnType<typeof savePmsPhotos>>;
   try {
-    photoPath = await savePmsCoverPhoto(id, photoUrl);
+    result = await savePmsPhotos(id, urls.slice(0, PMS_PHOTOS_MAX), property.images.map((i) => i.path));
   } catch (err) {
-    console.error("[fetchPropertyPmsCoverPhoto] download failed:", err);
-    return { error: `Couldn't download the photo from ${adapter.displayName}. Try again shortly.` };
+    console.error("[fetchPropertyPmsPhotos] download failed:", err);
+    return { error: `Couldn't download the photos from ${adapter.displayName}. Try again shortly.` };
   }
-  await db.propertyImage.create({
-    data: { organizationId: session.user.organizationId, propertyId: id, path: photoPath, isPrimary: false },
-  });
+
+  // One at a time, in order, so they are kept in the listing's order.
+  for (const photoPath of result.saved) {
+    await db.propertyImage.create({
+      data: { organizationId: session.user.organizationId, propertyId: id, path: photoPath, isPrimary: false },
+    });
+  }
   await ensurePrimary(db, id);
 
   revalidatePath(`/admin/properties/${id}`);
   revalidatePath("/admin/properties");
+
+  const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
+  const skipped = [
+    result.alreadyHad > 0 ? `${result.alreadyHad} already here` : null,
+    result.failed > 0 ? `${result.failed} could not be downloaded` : null,
+    urls.length > PMS_PHOTOS_MAX ? `only the first ${PMS_PHOTOS_MAX} taken` : null,
+  ].filter(Boolean);
+  const detail = skipped.length > 0 ? ` (${skipped.join(", ")})` : "";
+  if (result.saved.length === 0) {
+    return result.failed > 0 && result.alreadyHad === 0
+      ? { error: `Couldn't download the photos from ${adapter.displayName}. Try again shortly.` }
+      : { notice: `Nothing new: every photo on the listing is already here${detail}.` };
+  }
+  return { notice: `Added ${plural(result.saved.length)}${detail}.` };
 }
 
 export async function setPrimaryPhoto(propertyId: string, imageId: string): Promise<ActionResult> {

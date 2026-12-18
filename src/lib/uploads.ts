@@ -1,5 +1,5 @@
-import { randomUUID } from "crypto";
-import { mkdir, writeFile } from "fs/promises";
+import { createHash, randomUUID } from "crypto";
+import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 import { EXTENSION_BY_TYPE, isAllowedImageType } from "@/lib/imageTypes";
 
@@ -70,4 +70,75 @@ export async function savePmsCoverPhoto(propertyId: string, photoUrl: string): P
   const buffer = Buffer.from(await res.arrayBuffer());
   await writeFile(path.join(dir, filename), buffer);
   return `${propertyId}/${filename}`;
+}
+
+// The most photos one fetch brings in, and the largest one it will take.
+export const PMS_PHOTOS_MAX = 60;
+const PMS_PHOTO_MAX_BYTES = 25 * 1024 * 1024;
+const PMS_PHOTO_PARALLEL = 4;
+
+const fingerprint = (buffer: Buffer) => createHash("sha256").update(buffer).digest("hex");
+
+// Downloads a listing's photos from its connected PMS and keeps the ones the
+// property does not already have. "Already have" is decided by the picture
+// itself, not its address, so running it again adds nothing, and the cover
+// photo fetched earlier (or one uploaded by hand) is not added a second time.
+// Returns the new files' storage paths in the listing's own order, plus how
+// many were already here and how many could not be used.
+export async function savePmsPhotos(
+  propertyId: string,
+  urls: string[],
+  existingPaths: string[],
+): Promise<{ saved: string[]; alreadyHad: number; failed: number }> {
+  const seen = new Set<string>();
+  for (const existing of existingPaths) {
+    try {
+      seen.add(fingerprint(await readFile(path.join(STORAGE_ROOT, existing))));
+    } catch {
+      // A file that has gone missing cannot be a duplicate of anything.
+    }
+  }
+
+  // Downloaded a few at a time, kept in the listing's order.
+  const downloaded: ({ buffer: Buffer; ext: string } | null)[] = new Array(urls.length).fill(null);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(PMS_PHOTO_PARALLEL, urls.length) }, async () => {
+      while (next < urls.length) {
+        const i = next++;
+        try {
+          const res = await fetch(urls[i], { signal: AbortSignal.timeout(30_000) });
+          const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+          if (!res.ok || !isAllowedImageType(type)) continue;
+          const buffer = Buffer.from(await res.arrayBuffer());
+          if (buffer.length === 0 || buffer.length > PMS_PHOTO_MAX_BYTES) continue;
+          downloaded[i] = { buffer, ext: EXTENSION_BY_TYPE[type] };
+        } catch {
+          // This one could not be downloaded.
+        }
+      }
+    }),
+  );
+
+  const dir = path.join(STORAGE_ROOT, propertyId);
+  await mkdir(dir, { recursive: true });
+  const saved: string[] = [];
+  let alreadyHad = 0;
+  let failed = 0;
+  for (const photo of downloaded) {
+    if (!photo) {
+      failed++;
+      continue;
+    }
+    const print = fingerprint(photo.buffer);
+    if (seen.has(print)) {
+      alreadyHad++;
+      continue;
+    }
+    seen.add(print);
+    const filename = `${randomUUID()}${photo.ext}`;
+    await writeFile(path.join(dir, filename), photo.buffer);
+    saved.push(`${propertyId}/${filename}`);
+  }
+  return { saved, alreadyHad, failed };
 }

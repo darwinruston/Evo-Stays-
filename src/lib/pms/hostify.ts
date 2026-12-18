@@ -248,8 +248,8 @@ type HostifyListingPhotosResponse =
 // -- confirmed against a live account, a genuinely separate endpoint from
 // GET /listings itself. Only called per selected listing at import time
 // (not for every listing shown in the picker, which doesn't need images),
-// and only the cover -- the full gallery this same endpoint returns isn't
-// what was asked for. Returns null rather than throwing on any failure (no
+// and only the cover (the Photos tab pulls the whole gallery, see
+// fetchPhotoUrls below). Returns null rather than throwing on any failure (no
 // photos, request error, whatever) -- a missing cover photo shouldn't stop
 // the property itself from importing; see importPmsListings.
 async function fetchCoverPhotoUrl(credentials: PmsCredentials, listingId: string): Promise<string | null> {
@@ -262,6 +262,25 @@ async function fetchCoverPhotoUrl(credentials: PmsCredentials, listingId: string
     if (!res.ok || !body.success || body.photos.length === 0) return null;
     const cover = [...body.photos].sort((a, b) => a.sort_order - b.sort_order)[0];
     return cover.photo;
+  } catch {
+    return null;
+  }
+}
+
+// Every photo on the listing, in the order its page shows them (sort_order).
+// Null on any failure, so what is already stored is left alone.
+async function fetchPhotoUrls(credentials: PmsCredentials, listingId: string): Promise<string[] | null> {
+  try {
+    const apiKey = apiKeyOf(credentials);
+    const res = await fetch(`${HOSTIFY_BASE_URL}/listings/photos/${listingId}`, {
+      headers: { "x-api-key": apiKey },
+    });
+    const body = (await res.json()) as HostifyListingPhotosResponse;
+    if (!res.ok || !body.success || !Array.isArray(body.photos)) return null;
+    return [...body.photos]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((p) => p.photo)
+      .filter((url): url is string => typeof url === "string" && /^https?:\/\//.test(url));
   } catch {
     return null;
   }
@@ -281,5 +300,6 @@ export const hostifyAdapter: PmsAdapter = {
   listListings,
   fetchReservations,
   fetchCoverPhotoUrl,
+  fetchPhotoUrls,
   fetchAmenities,
 };

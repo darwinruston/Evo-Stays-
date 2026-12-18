@@ -42,7 +42,7 @@ import {
   updatePropertyPmsListingId,
   removePropertyPmsListing,
   syncPropertyPmsListing,
-  fetchPropertyPmsCoverPhoto,
+  fetchPropertyPmsPhotos,
   addPropertyChecklistItem,
   removePropertyChecklistItem,
   addPropertyQuestion,
@@ -835,9 +835,9 @@ export default async function PropertyDetailPage({
           <h2 className="text-lg font-semibold text-zinc-900">
             Photos <span className="text-sm font-normal text-zinc-500">({property.images.length})</span>
           </h2>
-          {hasPmsListing && pmsAdapter?.fetchCoverPhotoUrl && (
+          {hasPmsListing && pmsAdapter?.fetchPhotoUrls && (
             <FetchCoverPhotoButton
-              action={fetchPropertyPmsCoverPhoto.bind(null, property.id)}
+              action={fetchPropertyPmsPhotos.bind(null, property.id)}
               providerName={pmsAdapter.displayName}
             />
           )}

@@ -62,6 +62,9 @@ export type PmsAdapter = {
     endDate: Date | null,
   ): Promise<PmsReservation[]>;
   fetchCoverPhotoUrl?(credentials: PmsCredentials, listingId: string): Promise<string | null>;
+  // Every photo the listing shows, in the order it shows them. Null when they
+  // could not be read. Optional, like the above.
+  fetchPhotoUrls?(credentials: PmsCredentials, listingId: string): Promise<string[] | null>;
   // The names of what the listing says is in the property. Null when it could
   // not be read (so what is stored is left alone). Optional, like the above.
   fetchAmenities?(credentials: PmsCredentials, listingId: string): Promise<string[] | null>;
