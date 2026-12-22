@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
 import { getOrgModules } from "@/lib/modules";
 import { listAreas } from "@/lib/areas";
+import { listKeynestKeys } from "@/lib/keynestSync";
 import { PropertyForm } from "../PropertyForm";
 import { createProperty } from "../actions";
 
@@ -28,6 +29,7 @@ export default async function NewPropertyPage({
     select: { id: true, name: true },
   });
   const areas = await listAreas(db);
+  const keynest = await listKeynestKeys(session.user.organizationId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -54,6 +56,7 @@ export default async function NewPropertyPage({
           submitLabel="Create property"
           linenCompanies={linenCompanies}
           areas={areas}
+          keynest={keynest}
           showPhotos
         />
       )}

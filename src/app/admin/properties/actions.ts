@@ -99,6 +99,16 @@ function accessCodes(formData: FormData): Record<string, string> {
   return codes;
 }
 
+// The KeyNest key a property uses, only while KeyNest is ticked as a way in.
+// Left as it was (undefined) when the form had no picker, which is the case
+// while KeyNest is not connected.
+function keynestKeyId(formData: FormData): string | null | undefined {
+  if (!accessOptions(formData).includes("KEY_NEST")) return null;
+  if (!formData.has("keynestKeyId")) return undefined;
+  const id = str(formData, "keynestKeyId");
+  return id ? id.slice(0, 64) : null;
+}
+
 function propertyType(formData: FormData): PropertyType {
   const raw = str(formData, "type");
   const values = Object.values(PropertyType) as string[];
@@ -160,6 +170,7 @@ export async function createProperty(formData: FormData): Promise<ActionResult> 
       checkInTime: timeOfDay(formData, "checkInTime"),
       accessOptions: accessOptions(formData),
       accessCodes: accessCodes(formData),
+      keynestKeyId: keynestKeyId(formData),
       accessNotes: str(formData, "accessNotes"),
       notes: str(formData, "notes"),
       ...linenCompanyField(formData),
@@ -221,6 +232,7 @@ export async function updateProperty(id: string, formData: FormData): Promise<Ac
       checkInTime: timeOfDay(formData, "checkInTime"),
       accessOptions: accessOptions(formData),
       accessCodes: accessCodes(formData),
+      keynestKeyId: keynestKeyId(formData),
       accessNotes: str(formData, "accessNotes"),
       notes: str(formData, "notes"),
     },

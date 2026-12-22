@@ -7,6 +7,7 @@ import { checkTaskReminders } from "@/lib/taskReminders";
 import { runForOrganization } from "@/lib/regionServer";
 import { topUpCleanSeries } from "@/lib/cleanSeries";
 import { checkStayOnQuestions } from "@/lib/stayOn";
+import { syncKeynestCodes } from "@/lib/keynestSync";
 
 const DEFAULT_INTERVAL_MINUTES = 30;
 // Far shorter than the sync interval: this one is a cheap local query, and
@@ -59,6 +60,9 @@ export function startSyncScheduler(): void {
             });
             await checkStayOnQuestions(scopedDb(org.id)).catch((err) => {
               console.error(`[stay-on check] run failed for organisation ${org.id}:`, err);
+            });
+            await syncKeynestCodes(scopedDb(org.id), org.id).catch((err) => {
+              console.error(`[keynest] run failed for organisation ${org.id}:`, err);
             });
             await checkSafetyReminders(scopedDb(org.id)).catch((err) => {
               console.error(`[safety check] run failed for organisation ${org.id}:`, err);

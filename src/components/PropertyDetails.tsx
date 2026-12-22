@@ -16,6 +16,9 @@ type PropertyLike = {
   maxOccupancy: number | null;
   accessOptions: unknown;
   accessCodes: unknown;
+  // Linked to a KeyNest key: the cleaner is given a code for each clean, so a
+  // typed-in one would only confuse.
+  keynestKeyId?: string | null;
   accessNotes: string | null;
   notes: string | null;
 } & Partial<PropertyAmenities>;
@@ -61,10 +64,10 @@ export function PropertyDetails({
           <p className="text-sm text-zinc-600">Nothing recorded yet.</p>
         ) : (
           <>
-            {access.some((a) => ACCESS_CODE_LABELS[a]) && (
+            {access.some((a) => ACCESS_CODE_LABELS[a] && !(a === "KEY_NEST" && property.keynestKeyId)) && (
               <div className={card("divide-y divide-black/5 px-4 py-1")}>
                 {access
-                  .filter((a) => ACCESS_CODE_LABELS[a])
+                  .filter((a) => ACCESS_CODE_LABELS[a] && !(a === "KEY_NEST" && property.keynestKeyId))
                   .map((a) => (
                     <Row
                       key={a}

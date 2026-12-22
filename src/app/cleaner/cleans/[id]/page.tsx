@@ -47,6 +47,7 @@ import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { questionField } from "@/lib/propertyQuestions";
 import { getLeaveChecklist, leaveItemsFor } from "@/lib/leaveChecklist";
 import { LeaveGate } from "@/components/LeaveGate";
+import { KeynestCodeCard, type KeynestStoreInfo } from "@/components/KeynestCodeCard";
 import { WelcomePackEditor } from "@/components/WelcomePackEditor";
 import { TeamSizeStepper } from "@/components/TeamSizeStepper";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
@@ -380,6 +381,16 @@ export default async function CleanerCleanPage({
       {/* Before the sofa bed banner and everything else -- a deadline is the
           one fact that changes how the whole visit should be paced. */}
       {turnover && <TurnoverNotice turnover={turnover} />}
+
+      {/* The key for this clean, as soon as the office system has booked it. */}
+      {clean.status === "PENDING" && clean.keynestCode && (
+        <KeynestCodeCard
+          code={clean.keynestCode}
+          link={clean.keynestCodeLink}
+          validTo={clean.keynestCodeValidTo}
+          store={(clean.keynestStore as KeynestStoreInfo | null) ?? null}
+        />
+      )}
 
       {/* Stays on screen for the whole visit, not just a glance at check-in
           -- the small icon above is easy to walk past, and the actual

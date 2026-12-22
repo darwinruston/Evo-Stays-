@@ -9,6 +9,7 @@ import { RegionFields } from "@/components/RegionFields";
 import { formatMoney, regionFor } from "@/lib/region";
 import { formatDateOnly, formatDateTime } from "@/lib/dateOnly";
 import { XeroSettings } from "./XeroSettings";
+import { KeynestSettings } from "./KeynestSettings";
 import { updateLeaveChecklist, updateModules, updateRegion } from "./actions";
 import { LEAVE_ITEMS_MAX, LEAVE_ITEM_MAX_LENGTH } from "@/lib/leaveChecklist";
 import { inputCompact } from "@/lib/ui";
@@ -24,7 +25,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     getOrgModules(session.user.organizationId),
     prisma.organization.findUnique({
       where: { id: session.user.organizationId },
-      select: { name: true, businessType: true, country: true, currency: true, leaveChecklist: true },
+      select: { name: true, businessType: true, country: true, currency: true, leaveChecklist: true, keynestApiKey: true },
     }),
   ]);
 
@@ -118,6 +119,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <SubmitButton pendingLabel="Saving…">Save list</SubmitButton>
           </div>
         </form>
+
+        <KeynestSettings connected={!!organization?.keynestApiKey} />
 
         {modules.invoicing && <XeroSettings organizationId={session.user.organizationId} notice={xero} />}
       </div>

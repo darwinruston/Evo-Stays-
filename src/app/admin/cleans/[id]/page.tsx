@@ -8,7 +8,7 @@ import { propertyDisplayName } from "@/lib/address";
 import { CLEAN_STATUS_LABELS, isCleanFinished, CLEAN_STATUS_TONES } from "@/lib/cleans";
 import { calendarDayKey, formatScheduledFor, formatScheduledForWithDay } from "@/lib/schedule";
 import { RescheduleClean } from "@/components/RescheduleClean";
-import { clearBilledHours, rescheduleClean, setCleanTeamSize, setGuestArrival, stopRepeating } from "../actions";
+import { clearBilledHours, rescheduleClean, setCleanTeamSize, requestKeynestCode, setGuestArrival, stopRepeating } from "../actions";
 import { EditableTime } from "@/components/EditableTime";
 import { formatMinutes, standardMinutes } from "@/lib/billedHours";
 import { formatCurrency, formatHours, visitHours } from "@/lib/invoices";
@@ -79,6 +79,7 @@ export default async function CleanDetailPage({
           maxOccupancy: true,
           sofaBedSleeps: true,
           minBillableHours: true,
+          keynestKeyId: true,
           client: { select: { id: true, name: true } },
         },
       },
@@ -228,6 +229,32 @@ export default async function CleanDetailPage({
                     <span className={badge("warning")}>Not confirmed</span>
                   </span>
                 )}
+              </div>
+            )}
+            {clean.property.keynestKeyId && clean.status === "PENDING" && (
+              <div className="flex items-start justify-between gap-6 py-2 text-sm">
+                <span className="text-zinc-500">KeyNest code</span>
+                <span className="flex flex-col items-end gap-1.5 text-right">
+                  {clean.keynestCode ? (
+                    <span>
+                      <span className="font-semibold tracking-wide">{clean.keynestCode}</span>
+                      {clean.keynestCodeValidTo && (
+                        <span className="block text-xs text-zinc-500">
+                          For {clean.assignedTo?.name ?? "the cleaner"}, valid until {formatTimeOfDay(clean.keynestCodeValidTo)}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-zinc-500">
+                      {clean.keynestError ?? (clean.assignedTo ? "Booked automatically close to the day" : "Needs a cleaner first")}
+                    </span>
+                  )}
+                  {!clean.keynestCode && clean.assignedTo && clean.scheduledFor && (
+                    <ActionForm action={requestKeynestCode.bind(null, clean.id)}>
+                      <PendingButton className={button("secondary", "sm")}>Get a code now</PendingButton>
+                    </ActionForm>
+                  )}
+                </span>
               </div>
             )}
             {!isCleanFinished(clean.status) && clean.stayOn !== "ASK" && clean.scheduledFor && (

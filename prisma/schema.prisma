@@ -105,6 +105,9 @@ model Organization {
   // leave (see src/lib/leaveChecklist.ts). One list for the company, edited in
   // Settings. Empty means nothing is asked.
   leaveChecklist        String[]         @default(["Topped up the soap", "Topped up the tea, coffee and sugar", "Left a clean tea towel out", "Left a clean sponge out"])
+  // The company's KeyNest API key, encrypted (see src/lib/keynest.ts). Null
+  // when KeyNest is not connected.
+  keynestApiKey         String?
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
@@ -365,6 +368,10 @@ enum NotificationKind {
   CHECK_IN_REMINDER
   // To a cleaner: the office changed when the next guests arrive.
   GUEST_ARRIVAL_CHANGED
+  // To a cleaner: their KeyNest collection code for a clean is ready. To staff:
+  // a code could not be issued for a clean that is today.
+  KEYNEST_CODE_READY
+  KEYNEST_PROBLEM
   // To staff: a property's health and safety check (gas safety, electrical
   // report...) is coming up for renewal, or has passed its date (see
   // PropertySafetyCheck and src/lib/safetyReminders.ts).
@@ -534,6 +541,9 @@ model Property {
   // The code for each way in that has one, keyed by access option, e.g.
   // {"LOCKBOX": "4821"} (see ACCESS_CODE_LABELS in src/lib/accessOptions.ts).
   accessCodes       Json?
+  // The KeyNest key this property uses, so cleaners are given a collection
+  // code for it automatically (see src/lib/keynestSync.ts).
+  keynestKeyId      String?
   // Free text for anything the presets don't cover: key safe codes, alarm
   // codes, parking, which bin day. The cleaner reads this on site.
   accessNotes       String?
@@ -698,6 +708,19 @@ model Clean {
   // they asked to arrive early. Only used while it falls on the day they are
   // booked (see turnoversFor).
   guestArrivalAt            DateTime?
+  // The KeyNest collection code issued for this clean, and who and which day
+  // it was issued for, so one issued for someone else or another day is
+  // replaced. keynestStore is where to collect the key (name, address, hours).
+  // keynestError: why a code could not be issued, shown to the office.
+  keynestCode               String?
+  keynestCodeLink           String?
+  keynestCodeValidTo        DateTime?
+  keynestCodeFor            String?
+  keynestCodeDay            String?
+  keynestStore              Json?
+  keynestTriedAt            DateTime?
+  keynestError              String?
+  keynestProblemNotifiedAt  DateTime?
   // See StayOn above. stayOnWasSeen: the clean existed before it was held back,
   // so people may have seen it and need telling what happens to it.
   stayOn                    StayOn                @default(NONE)

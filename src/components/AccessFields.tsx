@@ -4,15 +4,21 @@ import { useState } from "react";
 import { ACCESS_CODE_LABELS, ACCESS_CODE_MAX, ACCESS_OPTIONS } from "@/lib/accessOptions";
 import { inputCompact } from "@/lib/ui";
 
+export type KeynestChoices = { connected: boolean; keys: { id: string; name: string }[]; error: string | null };
+
 // The ways into a property. Ticking one that has a code (a key safe, a lockbox,
 // a keypad) gives it a box of its own, so the code has a clear place to go and
 // can be picked out for whoever is looking at the property.
 export function AccessFields({
   selected,
   codes,
+  keynest,
+  keynestKeyId,
 }: {
   selected: string[];
   codes: Record<string, string>;
+  keynest?: KeynestChoices;
+  keynestKeyId?: string | null;
 }) {
   const [ticked, setTicked] = useState(() => new Set(selected));
   const needCode = ACCESS_OPTIONS.filter((o) => ticked.has(o.value) && ACCESS_CODE_LABELS[o.value]);
@@ -58,6 +64,35 @@ export function AccessFields({
           />
         </div>
       ))}
+
+      {ticked.has("KEY_NEST") && keynest?.connected && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="keynestKeyId" className="text-sm font-medium">
+            KeyNest key
+          </label>
+          <select
+            id="keynestKeyId"
+            name="keynestKeyId"
+            defaultValue={keynestKeyId ?? ""}
+            className={`${inputCompact} max-w-72`}
+          >
+            <option value="">Not linked</option>
+            {keynest.keys.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name}
+              </option>
+            ))}
+            {keynestKeyId && !keynest.keys.some((k) => k.id === keynestKeyId) && (
+              <option value={keynestKeyId}>Saved key ({keynestKeyId})</option>
+            )}
+          </select>
+          <p className="text-xs text-zinc-500">
+            {keynest.error
+              ? `${keynest.error} The saved key is kept.`
+              : "Linked, the cleaner is given a collection code for this key automatically."}
+          </p>
+        </div>
+      )}
     </fieldset>
   );
 }

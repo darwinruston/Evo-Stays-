@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/authz";
 import { getOrgModules } from "@/lib/modules";
 import { propertyDisplayName } from "@/lib/address";
 import { listAreas } from "@/lib/areas";
+import { listKeynestKeys } from "@/lib/keynestSync";
 import { PropertyForm } from "../../PropertyForm";
 import { updateProperty, deleteProperty } from "../../actions";
 
@@ -27,6 +28,7 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
   });
   if (!property) notFound();
   const areas = await listAreas(db);
+  const keynest = await listKeynestKeys(session.user.organizationId);
 
   return (
     <div className="flex flex-col gap-8">
@@ -45,6 +47,7 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
         submitLabel="Save changes"
         linenCompanies={linenCompanies}
         areas={areas}
+        keynest={keynest}
       />
 
       <section className="flex flex-col items-start gap-2 border-t border-black/5 pt-6">

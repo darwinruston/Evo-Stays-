@@ -2,7 +2,7 @@ import { PendingButton } from "@/components/PendingButton";
 import type { ActionResult } from "@/lib/actionResult";
 import { ActionForm } from "@/components/ActionForm";
 import { parseAccessCodes, parseAccessOptions } from "@/lib/accessOptions";
-import { AccessFields } from "@/components/AccessFields";
+import { AccessFields, type KeynestChoices } from "@/components/AccessFields";
 import { PROPERTY_TYPE_LABELS } from "@/lib/accessOptions";
 import { MANAGEMENT_HINTS, MANAGEMENT_TYPES, managementLabel } from "@/lib/safetyChecks";
 import { button, inputCompact, formColumns } from "@/lib/ui";
@@ -27,6 +27,7 @@ type PropertyFields = {
   accessNotes: string | null;
   notes: string | null;
   laundryFacilityId?: string | null;
+  keynestKeyId?: string | null;
 };
 
 // Shared between create and edit. On edit the client can't be changed --
@@ -42,6 +43,7 @@ export function PropertyForm({
   showPhotos = false,
   linenCompanies = [],
   areas = [],
+  keynest,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   property?: PropertyFields;
@@ -54,6 +56,8 @@ export function PropertyForm({
   linenCompanies?: { id: string; name: string }[];
   // The areas already in use, offered as the name is typed.
   areas?: string[];
+  // The company's KeyNest keys, for linking one to this property.
+  keynest?: KeynestChoices;
 }) {
   const selected = parseAccessOptions(property?.accessOptions);
 
@@ -272,7 +276,12 @@ export function PropertyForm({
       </div>
 
       <div className="lg:col-span-2">
-        <AccessFields selected={selected} codes={parseAccessCodes(property?.accessCodes)} />
+        <AccessFields
+          selected={selected}
+          codes={parseAccessCodes(property?.accessCodes)}
+          keynest={keynest}
+          keynestKeyId={property?.keynestKeyId}
+        />
       </div>
 
       <div className="flex flex-col gap-1.5">

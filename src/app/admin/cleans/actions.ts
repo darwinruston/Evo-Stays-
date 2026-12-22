@@ -17,6 +17,7 @@ import { notify, newCleanNotices, cleanEditNotices, cleanCancelledNotice } from 
 import { turnoverFor, isAtRisk, atRiskNotices, formatArrival } from "@/lib/turnover";
 import { parseTeamSize, TEAM_SIZE_MAX } from "@/lib/teamSize";
 import { formatMinutes } from "@/lib/billedHours";
+import { requestKeynestCodeNow } from "@/lib/keynestSync";
 import { keepStayOnClean, removeStayOnClean, restoreStayOnClean } from "@/lib/stayOn";
 import { isOverdue } from "@/lib/overdue";
 
@@ -486,4 +487,14 @@ export async function setGuestArrival(cleanId: string, formData: FormData): Prom
 
   revalidatePath("/admin", "layout");
   revalidatePath("/cleaner", "layout");
+}
+
+// Books this clean's KeyNest collection code now, rather than waiting for its
+// time (see src/lib/keynestSync.ts).
+export async function requestKeynestCode(cleanId: string): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+  const result = await requestKeynestCodeNow(db, session.user.organizationId, cleanId);
+  revalidatePath(`/admin/cleans/${cleanId}`);
+  revalidatePath("/cleaner", "layout");
+  return result;
 }
