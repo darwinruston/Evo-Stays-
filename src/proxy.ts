@@ -55,9 +55,12 @@ export const config = {
   // routes under /api match this pattern too, but enforce their own auth()
   // check -- see src/app/api/profile-photos/[...path]/route.ts.
   //
+  // api/keynest is skipped too: KeyNest's own servers call it, with a secret in
+  // the address instead of a login.
+  //
   // api/sync is also skipped -- it has no session to check (an external
   // cron caller, or the unattended in-process scheduler's own HTTP calls,
   // never carry a login cookie) and enforces its own bearer-token check
   // instead, same reasoning as api/auth needing to be reachable pre-login.
-  matcher: ["/((?!api/auth|api/sync|_next/static|_next/image|.*\\..*).*)"],
+  matcher: ["/((?!api/auth|api/sync|api/keynest|_next/static|_next/image|.*\\..*).*)"],
 };

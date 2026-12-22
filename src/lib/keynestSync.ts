@@ -79,7 +79,16 @@ const clearCode = {
   keynestTriedAt: null,
   keynestError: null,
   keynestProblemNotifiedAt: null,
+  keynestWaiting: false,
 } as const;
+
+// The key has not been put back in a KeyNest store yet, which is the normal
+// state until the guest has dropped it off. Not an error to alarm anyone with.
+class KeyNotBack extends KeynestError {
+  constructor(status: string) {
+    super(`The key has not been put back in KeyNest yet (${status || "status unknown"}).`, null);
+  }
+}
 
 // Books a code for one clean and records it, or records why it could not be.
 // Throws the KeynestError after recording it, so a caller can react (a wrong
@@ -99,7 +108,7 @@ async function issueFor(
     const key = await getKey(apiKey, keyId);
     if (!key) throw new KeynestError("KeyNest has no key with the ID saved on this property.", null);
     if (key.status !== "In Store") {
-      throw new KeynestError(`The key is not in a KeyNest store right now (${key.status || "status unknown"}).`, null);
+      throw new KeyNotBack(key.status);
     }
 
     const { from, to } = dayBounds(day);
@@ -128,6 +137,7 @@ async function issueFor(
         keynestStore: store ?? undefined,
         keynestTriedAt: now,
         keynestError: null,
+        keynestWaiting: false,
       },
     });
     await notify(db, [
@@ -135,7 +145,7 @@ async function issueFor(
         userId: clean.assignedTo.id,
         kind: "KEYNEST_CODE_READY",
         title: `KeyNest code ready: ${propertyDisplayName(clean.property)}`,
-        body: "Open the clean to see your code and where to collect the key.",
+        body: "The key is in KeyNest. Open the clean to see your code and where to collect it.",
         href: `/cleaner/cleans/${clean.id}`,
       },
     ]);
@@ -149,6 +159,7 @@ async function issueFor(
       where: { id: clean.id },
       data: {
         keynestError: message,
+        keynestWaiting: err instanceof KeyNotBack,
         keynestTriedAt: now,
         // Only the office is bothered once it matters, and only once.
         ...(matters && !clean.keynestProblemNotifiedAt ? { keynestProblemNotifiedAt: now } : {}),
@@ -161,8 +172,8 @@ async function issueFor(
         staffIds.map((userId) => ({
           userId,
           kind: "KEYNEST_PROBLEM" as const,
-          title: `No KeyNest code: ${propertyDisplayName(clean.property)}`,
-          body: `${clean.assignedTo!.name} has no code for today. ${message}`,
+          title: `No KeyNest code yet: ${propertyDisplayName(clean.property)}`,
+          body: `${clean.assignedTo!.name} has no code yet. ${message}`,
           href: `/admin/cleans/${clean.id}`,
         })),
       );
@@ -173,20 +184,26 @@ async function issueFor(
 
 // Run on the scheduler's ten minute pass for a company that has connected
 // KeyNest. Returns how many codes it booked.
+//
+// With a keyId (KeyNest has just said that key was put back) it only looks at
+// cleans using that key, and does not wait out the retry gap.
 export async function syncKeynestCodes(
   db: ScopedPrismaClient,
   organizationId: string,
   now = new Date(),
+  keyId?: string,
 ): Promise<number> {
   const apiKey = await keynestKeyOf(organizationId);
   if (!apiKey) return 0;
 
   // 1. Codes that no longer fit: the clean was cancelled, moved to another
   // day, or given to someone else. Cancelled with KeyNest where it lets us.
-  const withCode = await db.clean.findMany({
-    where: { keynestCode: { not: null }, status: { in: ["PENDING", "CANCELLED"] } },
-    include: cleanInclude,
-  });
+  const withCode = keyId
+    ? []
+    : await db.clean.findMany({
+        where: { keynestCode: { not: null }, status: { in: ["PENDING", "CANCELLED"] } },
+        include: cleanInclude,
+      });
   for (const clean of withCode) {
     if (clean.status === "PENDING" && hasFreshCode(clean) && clean.property.keynestKeyId) continue;
     await deleteCollectionCode(apiKey, clean.keynestCode!).catch(() => undefined);
@@ -202,7 +219,7 @@ export async function syncKeynestCodes(
       status: "PENDING",
       stayOn: { not: "ASK" },
       assignedToId: { not: null },
-      property: { keynestKeyId: { not: null } },
+      property: { keynestKeyId: keyId ?? { not: null } },
       scheduledFor: { gte: startOfToday, lt: endOfTomorrow },
     },
     include: cleanInclude,
@@ -215,7 +232,9 @@ export async function syncKeynestCodes(
     if (hasFreshCode(clean)) continue;
     const day = calendarDayKey(clean.scheduledFor!);
     if (day === tomorrow && now.getHours() < FROM_HOUR_DAY_BEFORE) continue;
-    if (clean.keynestTriedAt && now.getTime() - clean.keynestTriedAt.getTime() < RETRY_MINUTES * 60_000) continue;
+    // A clean waiting for its key is looked at every pass, as the answer can change any minute.
+    const gap = clean.keynestWaiting || keyId ? 0 : RETRY_MINUTES * 60_000;
+    if (clean.keynestTriedAt && now.getTime() - clean.keynestTriedAt.getTime() < gap) continue;
     try {
       await issueFor(db, apiKey, clean, now, stores);
       issued++;

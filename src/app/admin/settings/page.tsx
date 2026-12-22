@@ -10,6 +10,7 @@ import { formatMoney, regionFor } from "@/lib/region";
 import { formatDateOnly, formatDateTime } from "@/lib/dateOnly";
 import { XeroSettings } from "./XeroSettings";
 import { KeynestSettings } from "./KeynestSettings";
+import { headers } from "next/headers";
 import { updateLeaveChecklist, updateModules, updateRegion } from "./actions";
 import { LEAVE_ITEMS_MAX, LEAVE_ITEM_MAX_LENGTH } from "@/lib/leaveChecklist";
 import { inputCompact } from "@/lib/ui";
@@ -18,6 +19,14 @@ export const metadata = { title: "Settings" };
 
 const ORDER: (keyof Modules)[] = ["sync", "invoicing", "laundry", "stock"];
 
+// The address KeyNest sends key dropped off notices to, on the address this site is reached at.
+async function keynestWebhookUrl(token: string): Promise<string> {
+  const base = process.env.APP_URL?.replace(/\/+$/, "");
+  if (base) return `${base}/api/keynest/webhook/${token}`;
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost"}/api/keynest/webhook/${token}`;
+}
+
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ xero?: string }> }) {
   const { xero } = await searchParams;
   const { session } = await requireAdmin();
@@ -25,7 +34,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     getOrgModules(session.user.organizationId),
     prisma.organization.findUnique({
       where: { id: session.user.organizationId },
-      select: { name: true, businessType: true, country: true, currency: true, leaveChecklist: true, keynestApiKey: true },
+      select: { name: true, businessType: true, country: true, currency: true, leaveChecklist: true, keynestApiKey: true, keynestWebhookToken: true },
     }),
   ]);
 
@@ -120,7 +129,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
         </form>
 
-        <KeynestSettings connected={!!organization?.keynestApiKey} />
+        <KeynestSettings
+          connected={!!organization?.keynestApiKey}
+          webhookUrl={organization?.keynestWebhookToken ? await keynestWebhookUrl(organization.keynestWebhookToken) : null}
+        />
 
         {modules.invoicing && <XeroSettings organizationId={session.user.organizationId} notice={xero} />}
       </div>

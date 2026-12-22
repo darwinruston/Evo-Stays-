@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/authz";
@@ -118,9 +119,18 @@ export async function connectKeynest(formData: FormData): Promise<ActionResult> 
     return { error: err instanceof KeynestError ? err.message : "Could not check the key with KeyNest." };
   }
 
+  const existing = await prisma.organization.findUnique({
+    where: { id: session.user.organizationId },
+    select: { keynestWebhookToken: true },
+  });
   await prisma.organization.update({
     where: { id: session.user.organizationId },
-    data: { keynestApiKey: encryptKeynestKey(apiKey) },
+    data: {
+      keynestApiKey: encryptKeynestKey(apiKey),
+      // The secret in the address KeyNest is told to send notices to. Made once
+      // and kept, so replacing the API key does not break that address.
+      keynestWebhookToken: existing?.keynestWebhookToken ?? randomBytes(24).toString("hex"),
+    },
   });
   console.log(`[keynest] connected for organisation ${session.user.organizationId} (${keys} keys)`);
 

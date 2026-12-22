@@ -12,16 +12,23 @@ Cleaners are given their KeyNest collection code for a clean automatically.
 
 ## What happens
 
-- On the scheduler's ten minute pass, a clean with a cleaner and a KeyNest-linked
-  property gets a collection code booked in that cleaner's name, valid for the day
-  of the clean. It is booked on the day, or from 17:00 the day before.
+- A clean with a cleaner and a KeyNest-linked property gets a collection code booked
+  in that cleaner's name, valid for the day of the clean, from 17:00 the day before.
+- KeyNest only gives a code once the guest has put the key back in a store. Until
+  then the cleaner sees "The key has not been put back in KeyNest yet" and the
+  office is not alarmed. Evo Stays checks again on every ten minute pass, and the
+  moment the key is back the code is booked and the cleaner is alerted.
+- For an instant release, paste the address shown under Settings, KeyNest, Instant
+  codes into your KeyNest profile as the webhook URL. KeyNest then says the moment
+  a key is dropped off. The address has a secret in it: keep it private. The site
+  has to be reachable from the internet for KeyNest to call it.
 - The cleaner is alerted and sees the code, the store and its opening hours on the
   clean. The alert does not contain the code.
 - A code is replaced if the clean moves day or changes cleaner, and cancelled with
   KeyNest if the clean is cancelled.
-- If the key is not in a store, or KeyNest refuses, the reason shows on the clean
-  for the office, it is tried again every 30 minutes, and the office is alerted
-  once the clean is within two hours.
+- If KeyNest refuses for another reason, it shows on the clean for the office, is
+  tried again every 30 minutes, and the office is alerted once the clean is within
+  two hours. A key still out when the clean is that close also alerts the office.
 - The office can book a code at once with "Get a code now" on the clean.
 
 KeyNest allows 25 requests a minute per key, so calls are spaced 2.5 seconds apart.

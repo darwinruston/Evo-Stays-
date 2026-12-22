@@ -108,6 +108,8 @@ model Organization {
   // The company's KeyNest API key, encrypted (see src/lib/keynest.ts). Null
   // when KeyNest is not connected.
   keynestApiKey         String?
+  // The secret in the address KeyNest sends its key dropped off notices to.
+  keynestWebhookToken   String?          @unique
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
@@ -721,6 +723,9 @@ model Clean {
   keynestTriedAt            DateTime?
   keynestError              String?
   keynestProblemNotifiedAt  DateTime?
+  // The key is not in KeyNest yet (the guest has not put it back), so there is
+  // no code until it is.
+  keynestWaiting            Boolean               @default(false)
   // See StayOn above. stayOnWasSeen: the clean existed before it was held back,
   // so people may have seen it and need telling what happens to it.
   stayOn                    StayOn                @default(NONE)

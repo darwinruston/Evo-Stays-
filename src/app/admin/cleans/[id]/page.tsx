@@ -246,7 +246,7 @@ export default async function CleanDetailPage({
                     </span>
                   ) : (
                     <span className="text-zinc-500">
-                      {clean.keynestError ?? (clean.assignedTo ? "Booked automatically close to the day" : "Needs a cleaner first")}
+                      {clean.keynestError ?? (clean.assignedTo ? "Booked automatically once the key is back in KeyNest" : "Needs a cleaner first")}
                     </span>
                   )}
                   {!clean.keynestCode && clean.assignedTo && clean.scheduledFor && (

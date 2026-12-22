@@ -6,8 +6,9 @@ import { button, card, inputCompact } from "@/lib/ui";
 import { connectKeynest, disconnectKeynest } from "./actions";
 
 // Where a company connects its KeyNest account. The key is only ever typed in,
-// never shown back.
-export function KeynestSettings({ connected }: { connected: boolean }) {
+// never shown back. The address for KeyNest's notices is shown, as it has to be
+// pasted into KeyNest.
+export function KeynestSettings({ connected, webhookUrl }: { connected: boolean; webhookUrl: string | null }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
@@ -28,6 +29,15 @@ export function KeynestSettings({ connected }: { connected: boolean }) {
               confirmLabel="Yes, disconnect"
             />
           </div>
+          {webhookUrl && (
+            <div className="flex flex-col gap-1.5">
+              <p className="flex items-center gap-1.5 text-sm font-medium">
+                Instant codes
+                <InfoTooltip text="Without this, a cleaner's code is booked within ten minutes of the guest putting the key back. With it, KeyNest tells Evo Stays the moment the key is dropped off, and the code is booked straight away. Sign in at secure.keynest.com, open your profile, and paste this address into Webhook URL. It only works if this site can be reached from the internet. Keep the address private." />
+              </p>
+              <code className="block rounded-md bg-zinc-100 px-3 py-2 text-xs break-all select-all">{webhookUrl}</code>
+            </div>
+          )}
           <ActionForm action={connectKeynest} className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-zinc-500">
               Use a different API key

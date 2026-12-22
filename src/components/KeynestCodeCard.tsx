@@ -40,3 +40,16 @@ export function KeynestCodeCard({
     </section>
   );
 }
+
+// Before the key is back in KeyNest there is no code to show. Said plainly, so
+// the cleaner knows it is not a fault and that they will be told.
+export function KeynestWaitingCard() {
+  return (
+    <section className={card("flex flex-col gap-1 p-4")}>
+      <h2 className="text-sm font-medium">KeyNest key</h2>
+      <p className="text-sm text-zinc-600">
+        The key has not been put back in KeyNest yet. As soon as it is, your code appears here and you will get an alert.
+      </p>
+    </section>
+  );
+}

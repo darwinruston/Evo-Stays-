@@ -47,7 +47,7 @@ import { SHOWN_TO_CLEANERS } from "@/lib/cleanVisibility";
 import { questionField } from "@/lib/propertyQuestions";
 import { getLeaveChecklist, leaveItemsFor } from "@/lib/leaveChecklist";
 import { LeaveGate } from "@/components/LeaveGate";
-import { KeynestCodeCard, type KeynestStoreInfo } from "@/components/KeynestCodeCard";
+import { KeynestCodeCard, KeynestWaitingCard, type KeynestStoreInfo } from "@/components/KeynestCodeCard";
 import { WelcomePackEditor } from "@/components/WelcomePackEditor";
 import { TeamSizeStepper } from "@/components/TeamSizeStepper";
 import { TeamSizeChange } from "@/components/TeamSizeChange";
@@ -381,6 +381,8 @@ export default async function CleanerCleanPage({
       {/* Before the sofa bed banner and everything else -- a deadline is the
           one fact that changes how the whole visit should be paced. */}
       {turnover && <TurnoverNotice turnover={turnover} />}
+
+      {clean.status === "PENDING" && !clean.keynestCode && clean.keynestWaiting && <KeynestWaitingCard />}
 
       {/* The key for this clean, as soon as the office system has booked it. */}
       {clean.status === "PENDING" && clean.keynestCode && (
