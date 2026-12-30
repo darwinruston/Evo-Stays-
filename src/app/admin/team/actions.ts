@@ -13,6 +13,7 @@ import { logAudit } from "@/lib/audit";
 import { cancelInviteLinks, createInviteLink, unusablePasswordHash, type InviteResult } from "@/lib/invites";
 import { SYSTEM_USER_ID_PREFIX, isSystemSyncUserId } from "@/lib/systemUser";
 import type { ActionResult } from "@/lib/actionResult";
+import { ACTIVE_CLEANER } from "@/lib/cleaningTeams";
 
 const STAFF_ROLES: Role[] = ["ADMIN", "OFFICE"];
 const ROLE_LABELS: Record<string, string> = { ADMIN: "Admin", OFFICE: "Office", CLEANER: "Cleaner" };
@@ -230,7 +231,7 @@ export async function checkCleanerAlerts(): Promise<ActionResult> {
   if (!pushConfigured()) return { error: "Alerts aren't set up on this server yet." };
 
   const cleaners = await db.user.findMany({
-    where: { role: "CLEANER", invitePending: false },
+    where: { ...ACTIVE_CLEANER, invitePending: false },
     select: { id: true },
   });
   if (cleaners.length === 0) return { error: "No cleaners have joined yet." };

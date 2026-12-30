@@ -14,6 +14,7 @@ export function EditableToggle({
   label,
   onText,
   offText,
+  children,
 }: {
   fieldName: string;
   action: (formData: FormData) => Promise<ActionResult>;
@@ -21,6 +22,8 @@ export function EditableToggle({
   label: string;
   onText: string;
   offText: string;
+  // Anything else saved with the switch, shown while editing.
+  children?: React.ReactNode;
 }) {
   const { open, setOpen, error, pending, submit } = useRevealForm(action);
 
@@ -41,6 +44,7 @@ export function EditableToggle({
         <input type="checkbox" name={fieldName} defaultChecked={value} className="h-4 w-4 accent-teal-700" />
         {label}
       </label>
+      {children}
       <div className="flex items-center gap-2">
         <button type="submit" disabled={pending} className={button("secondary", "sm")}>
           {pending ? "Saving…" : "Save"}

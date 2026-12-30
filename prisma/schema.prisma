@@ -224,6 +224,15 @@ model User {
   // a clean (see CleanLog.billedMinutes), for a pair where one steps out. Off
   // unless the office switches it on for them.
   canAdjustHours       Boolean                 @default(false)
+  // A cleaning company: this cleaner account has its own staff and hands its
+  // cleans to them (see src/lib/cleaningTeams.ts).
+  canDelegate          Boolean                 @default(false)
+  companyName          String?
+  teamLead             User?                   @relation("CleaningTeam", fields: [teamLeadId], references: [id], onDelete: SetNull)
+  teamLeadId           String?
+  teamMembers          User[]                  @relation("CleaningTeam")
+  // Taken off a company's staff. They cannot sign in; past work keeps their name.
+  removedAt            DateTime?
   // Whether notifications (see Notification below) are also emailed, on top
   // of always appearing in the app. Only has any effect once SMTP is
   // configured -- see src/lib/email.ts.
@@ -273,6 +282,7 @@ model User {
   assignedCleanSeries CleanSeries[] @relation("CleanSeriesAssignee")
 
   @@index([organizationId])
+  @@index([teamLeadId])
 }
 
 // A "forgot password" request, from the generic form at /forgot-password

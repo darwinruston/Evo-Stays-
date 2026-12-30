@@ -2,6 +2,7 @@ import { SafeImage } from "@/components/SafeImage";
 import { PendingButton } from "@/components/PendingButton";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmAction } from "@/components/ConfirmAction";
+import { companyNameOf } from "@/lib/cleaningTeams";
 import { stockCanBeAdded, stockNeedsLabel, stockSuits } from "@/lib/stockNeeds";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -116,12 +117,12 @@ export default async function PropertyDetailPage({
       stockLevels: { orderBy: { createdAt: "asc" }, include: { stockItem: true } },
       invoices: {
         orderBy: { periodStart: "desc" },
-        include: { cleaner: { select: { id: true, name: true } } },
+        include: { cleaner: { select: { id: true, name: true, companyName: true } } },
       },
       calendarFeeds: { orderBy: { createdAt: "asc" } },
       designatedCleaners: {
         orderBy: { createdAt: "asc" },
-        include: { cleaner: { select: { id: true, name: true } } },
+        include: { cleaner: { select: { id: true, name: true, companyName: true } } },
       },
       checklistItems: { orderBy: { createdAt: "asc" } },
       questions: { orderBy: { createdAt: "asc" } },
@@ -995,7 +996,7 @@ export default async function PropertyDetailPage({
                   className={card("flex items-center justify-between gap-3 p-3 transition-colors hover:bg-black/[0.02]")}
                 >
                   <div className="min-w-0">
-                    <p className="font-medium">{inv.cleaner.name}</p>
+                    <p className="font-medium">{companyNameOf(inv.cleaner)}</p>
                     <p className="truncate text-sm text-zinc-500">
                       {formatPeriod(inv.periodStart, inv.periodEnd)}
                     </p>

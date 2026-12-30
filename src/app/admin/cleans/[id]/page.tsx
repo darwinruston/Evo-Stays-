@@ -11,7 +11,7 @@ import { RescheduleClean } from "@/components/RescheduleClean";
 import { clearBilledHours, rescheduleClean, setCleanTeamSize, requestKeynestCode, setGuestArrival, stopRepeating } from "../actions";
 import { EditableTime } from "@/components/EditableTime";
 import { formatMinutes, standardMinutes } from "@/lib/billedHours";
-import { formatCurrency, formatHours, visitHours } from "@/lib/invoices";
+import { formatCurrency, formatHours, payeeOf, visitHours } from "@/lib/invoices";
 import { ActionForm } from "@/components/ActionForm";
 import { CLEAN_FREQUENCY_LABELS } from "@/lib/cleanRepeat";
 import { CleanLogView, StockUsageGroup } from "@/components/CleanLogView";
@@ -83,7 +83,14 @@ export default async function CleanDetailPage({
           client: { select: { id: true, name: true } },
         },
       },
-      assignedTo: { select: { id: true, name: true, hourlyRate: true } },
+      assignedTo: {
+        select: {
+          id: true,
+          name: true,
+          hourlyRate: true,
+          teamLead: { select: { id: true, hourlyRate: true } },
+        },
+      },
       series: { select: { frequency: true, endedAt: true, endsOn: true } },
       syncedPmsReservation: { select: { guestName: true } },
       syncedBookingEvent: { select: { guestName: true } },
@@ -122,11 +129,11 @@ export default async function CleanDetailPage({
       };
     }
     const fee = await db.propertyCleaner.findFirst({
-      where: { propertyId: clean!.property.id, cleanerId: clean!.assignedTo.id },
+      where: { propertyId: clean!.property.id, cleanerId: payeeOf(clean!.assignedTo).id },
       select: { flatFee: true },
     });
     const flatFee = fee?.flatFee ?? null;
-    const rate = clean!.assignedTo.hourlyRate;
+    const rate = payeeOf(clean!.assignedTo).hourlyRate;
     if (flatFee !== null) return { value: formatCurrency(flatFee), detail: "Flat fee, not invoiced yet" };
     if (rate === null) return { value: "No rate set", detail: "" };
     const hours = visitHours(

@@ -2,6 +2,7 @@ import { PendingButton } from "@/components/PendingButton";
 import { ActionForm } from "@/components/ActionForm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { companyNameOf } from "@/lib/cleaningTeams";
 import { requireStaff, staffMetadataDb } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";
 import { formatCurrency, formatHours, formatPeriod } from "@/lib/invoices";
@@ -21,10 +22,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!metaDb) return { title: "Invoice" };
   const invoice = await metaDb.invoice.findUnique({
     where: { id },
-    select: { cleaner: { select: { name: true } }, property: { select: { nickname: true, name: true, address: true } } },
+    select: { cleaner: { select: { name: true, companyName: true } }, property: { select: { nickname: true, name: true, address: true } } },
   });
   return {
-    title: invoice ? `Invoice · ${invoice.cleaner.name} · ${propertyDisplayName(invoice.property)}` : "Invoice",
+    title: invoice ? `Invoice · ${companyNameOf(invoice.cleaner)} · ${propertyDisplayName(invoice.property)}` : "Invoice",
   };
 }
 
@@ -35,7 +36,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const invoice = await db.invoice.findUnique({
     where: { id },
     include: {
-      cleaner: { select: { id: true, name: true, email: true } },
+      cleaner: { select: { id: true, name: true, companyName: true, email: true } },
       property: { select: { id: true, nickname: true, name: true, address: true, client: { select: { id: true, name: true } } } },
       lines: { orderBy: { arrivedAt: "asc" } },
     },
@@ -63,7 +64,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">
               <Link href={`/admin/cleaners/${invoice.cleaner.id}`} className="hover:underline">
-                {invoice.cleaner.name}
+                {companyNameOf(invoice.cleaner)}
               </Link>
             </h1>
             <p className="mt-0.5 text-sm text-zinc-500">

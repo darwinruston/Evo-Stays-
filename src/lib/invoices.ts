@@ -2,6 +2,7 @@ import type { InvoiceCadence } from "@prisma/client";
 import type { ScopedPrismaClient } from "@/lib/prisma";
 import { formatDate } from "@/lib/schedule";
 import { formatMoney } from "@/lib/region";
+import { companyNameOf } from "@/lib/cleaningTeams";
 
 // The period offered when generating, based on the cadence setting -- "the
 // most recent full period", never including today (a period ending today
@@ -74,6 +75,12 @@ export function visitHours(
   return perPerson * log.teamSize;
 }
 
+// Who is paid for someone's work: the cleaning company they work for, or else
+// themselves. The visit itself still records who attended.
+export function payeeOf<T extends { teamLead: object | null }>(user: T): T | NonNullable<T["teamLead"]> {
+  return (user.teamLead ?? user) as T | NonNullable<T["teamLead"]>;
+}
+
 export type GenerateInvoicesResult = {
   createdInvoiceIds: string[];
   skippedCleanerNames: string[];
@@ -99,7 +106,15 @@ export async function generateInvoices(
     include: {
       clean: {
         include: {
-          assignedTo: { select: { id: true, name: true, hourlyRate: true } },
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              hourlyRate: true,
+              // Staff of a cleaning company are billed to the company.
+              teamLead: { select: { id: true, name: true, companyName: true, hourlyRate: true } },
+            },
+          },
           property: { select: { id: true, minBillableHours: true } },
         },
       },
@@ -125,7 +140,7 @@ export async function generateInvoices(
   const feeRows = await db.propertyCleaner.findMany({
     where: {
       flatFee: { not: null },
-      cleanerId: { in: [...new Set(eligibleLogs.map((l) => l.clean.assignedTo!.id))] },
+      cleanerId: { in: [...new Set(eligibleLogs.map((l) => payeeOf(l.clean.assignedTo!).id))] },
       propertyId: { in: [...new Set(eligibleLogs.map((l) => l.clean.property.id))] },
     },
     select: { cleanerId: true, propertyId: true, flatFee: true },
@@ -135,13 +150,13 @@ export async function generateInvoices(
   for (const log of eligibleLogs) {
     // Both are guaranteed by the where clause above (assignedToId not null,
     // arrivedAt not null), but Prisma's types can't express that.
-    const cleaner = log.clean.assignedTo!;
+    const cleaner = payeeOf(log.clean.assignedTo!);
     const propertyId = log.clean.property.id;
     const key = `${cleaner.id}:${propertyId}`;
 
     const group = groups.get(key) ?? {
       cleanerId: cleaner.id,
-      cleanerName: cleaner.name,
+      cleanerName: companyNameOf(cleaner),
       hourlyRate: cleaner.hourlyRate,
       flatFee: flatFees.get(key) ?? null,
       propertyId,

@@ -20,7 +20,7 @@ export default async function EditCleanPage({ params }: { params: Promise<{ id: 
   });
   if (!clean) notFound();
 
-  const cleaners = await getCleanerOptions(db);
+  const cleaners = await getCleanerOptions(db, clean.assignedToId);
 
   return (
     <div className="flex flex-col gap-8">

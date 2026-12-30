@@ -90,12 +90,18 @@ export async function autoAssignCleaner(
   }
 
   const designated = await db.propertyCleaner.findMany({
-    where: { propertyId },
-    select: { cleanerId: true },
+    where: { propertyId, cleaner: { removedAt: null } },
+    select: { cleanerId: true, cleaner: { select: { canDelegate: true } } },
   });
   const availableDesignated = designated
-    .map((d) => d.cleanerId)
-    .filter((id) => !unavailableIds.has(id) && (loadById.get(id) ?? 0) < DESIGNATED_OVERLOAD_THRESHOLD);
+    // A cleaning company shares its day between its staff, so a full day is
+    // not a reason to leave it out.
+    .filter(
+      (d) =>
+        !unavailableIds.has(d.cleanerId) &&
+        (d.cleaner.canDelegate || (loadById.get(d.cleanerId) ?? 0) < DESIGNATED_OVERLOAD_THRESHOLD),
+    )
+    .map((d) => d.cleanerId);
 
   return pickBest(availableDesignated, familiarityById, loadById);
 }

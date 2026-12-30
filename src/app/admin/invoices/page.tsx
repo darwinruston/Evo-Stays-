@@ -1,6 +1,7 @@
 import { PendingButton } from "@/components/PendingButton";
 import { ActionForm } from "@/components/ActionForm";
 import Link from "next/link";
+import { companyNameOf } from "@/lib/cleaningTeams";
 import { requireStaff } from "@/lib/authz";
 import { propertyDisplayName } from "@/lib/address";
 import { formatCurrency, formatHours, formatPeriod, defaultPeriodForCadence } from "@/lib/invoices";
@@ -53,7 +54,7 @@ export default async function InvoicesPage({
     db.invoice.findMany({
       distinct: ["cleanerId"],
       orderBy: { cleanerId: "asc" },
-      select: { cleaner: { select: { id: true, name: true } } },
+      select: { cleaner: { select: { id: true, name: true, companyName: true } } },
     }),
     db.invoice.findMany({
       distinct: ["propertyId"],
@@ -70,7 +71,7 @@ export default async function InvoicesPage({
     },
     orderBy: { periodStart: "desc" },
     include: {
-      cleaner: { select: { name: true } },
+      cleaner: { select: { name: true, companyName: true } },
       property: { select: { nickname: true, name: true, address: true, client: { select: { name: true } } } },
     },
   });
@@ -167,7 +168,7 @@ export default async function InvoicesPage({
               <option value="">All cleaners</option>
               {cleanerOptions.map(({ cleaner }) => (
                 <option key={cleaner.id} value={cleaner.id}>
-                  {cleaner.name}
+                  {companyNameOf(cleaner)}
                 </option>
               ))}
             </select>
@@ -225,7 +226,7 @@ export default async function InvoicesPage({
                   className={card("flex items-center justify-between gap-4 p-4 transition-colors hover:bg-black/[0.02]")}
                 >
                   <div className="min-w-0">
-                    <p className="font-medium">{inv.cleaner.name}</p>
+                    <p className="font-medium">{companyNameOf(inv.cleaner)}</p>
                     <p className="truncate text-sm text-zinc-500">
                       {propertyDisplayName(inv.property)} · {inv.property.client.name} ·{" "}
                       {formatPeriod(inv.periodStart, inv.periodEnd)}

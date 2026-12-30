@@ -16,8 +16,9 @@ import { propertyDisplayName, propertyFullName } from "@/lib/address";
 import { CleanList, type CleanRow } from "@/components/CleanList";
 import { formatCurrency } from "@/lib/invoices";
 import { formatDate } from "@/lib/schedule";
-import { badge, card } from "@/lib/ui";
+import { badge, card, inputCompact } from "@/lib/ui";
 import { isCleanFinished, sameDayCounts, sameDayLabel } from "@/lib/cleans";
+import { ACTIVE_CLEANER, companyNameOf } from "@/lib/cleaningTeams";
 import { cleanPrep } from "@/lib/cleanPrep";
 import { turnoversFor } from "@/lib/turnover";
 import {
@@ -26,6 +27,7 @@ import {
   updateCleanerRate,
   updateCleanerScheduleHorizon,
   updateCleanerAdjustHours,
+  updateCleanerDelegation,
   assignCleanerProperty,
   removeCleanerProperty,
   reassignUpcomingCleans,
@@ -68,6 +70,12 @@ export default async function CleanerDetailPage({ params }: { params: Promise<{ 
         orderBy: { createdAt: "asc" },
         include: { property: { select: { id: true, nickname: true, name: true, address: true, client: { select: { name: true } } } } },
       },
+      teamLead: { select: { id: true, name: true, companyName: true } },
+      teamMembers: {
+        where: { removedAt: null },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, email: true, invitePending: true },
+      },
       unavailability: {
         where: { date: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } },
         orderBy: { date: "asc" },
@@ -101,7 +109,7 @@ export default async function CleanerDetailPage({ params }: { params: Promise<{ 
   });
 
   const otherCleaners = await db.user.findMany({
-    where: { role: "CLEANER", id: { not: cleaner.id } },
+    where: { ...ACTIVE_CLEANER, id: { not: cleaner.id } },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
@@ -155,21 +163,33 @@ export default async function CleanerDetailPage({ params }: { params: Promise<{ 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr] [&>*]:min-w-0">
         <div className="flex flex-col gap-8 lg:col-start-1">
           <div className="flex flex-wrap gap-4">
-            <section className={card("flex flex-col gap-1 p-4")}>
-              <label htmlFor="hourlyRate" className="flex items-center gap-1.5 text-sm font-medium">
-                Hourly rate
-                <InfoTooltip text="Used to generate invoices, see the Invoices page. Changing it only affects invoices generated after today." />
-              </label>
-              <EditableNumberField
-                id="hourlyRate"
-                fieldName="hourlyRate"
-                action={updateCleanerRate.bind(null, cleaner.id)}
-                value={cleaner.hourlyRate}
-                displayValue={cleaner.hourlyRate !== null ? `${formatCurrency(cleaner.hourlyRate)}/hr` : "Not set"}
-                placeholder="e.g. 15.00"
-                step="0.01"
-              />
-            </section>
+            {cleaner.teamLead ? (
+              <section className={card("flex flex-col gap-1 p-4")}>
+                <h2 className="text-sm font-medium">Works for</h2>
+                <p className="text-sm">
+                  <Link href={`/admin/cleaners/${cleaner.teamLead.id}`} className="underline underline-offset-2">
+                    {companyNameOf(cleaner.teamLead)}
+                  </Link>
+                </p>
+                <p className="text-xs text-zinc-500">Their work is invoiced to the company, at its rate.</p>
+              </section>
+            ) : (
+              <section className={card("flex flex-col gap-1 p-4")}>
+                <label htmlFor="hourlyRate" className="flex items-center gap-1.5 text-sm font-medium">
+                  Hourly rate
+                  <InfoTooltip text="Used to generate invoices, see the Invoices page. Changing it only affects invoices generated after today." />
+                </label>
+                <EditableNumberField
+                  id="hourlyRate"
+                  fieldName="hourlyRate"
+                  action={updateCleanerRate.bind(null, cleaner.id)}
+                  value={cleaner.hourlyRate}
+                  displayValue={cleaner.hourlyRate !== null ? `${formatCurrency(cleaner.hourlyRate)}/hr` : "Not set"}
+                  placeholder="e.g. 15.00"
+                  step="0.01"
+                />
+              </section>
+            )}
 
             <section className={card("flex flex-col gap-1 p-4")}>
               <label htmlFor="scheduleHorizonDays" className="flex items-center gap-1.5 text-sm font-medium">
@@ -203,6 +223,43 @@ export default async function CleanerDetailPage({ params }: { params: Promise<{ 
               offText="Off: their hours are worked out for them"
             />
           </section>
+
+          {!cleaner.teamLead && (
+            <section className={card("flex flex-col gap-2 p-4")}>
+              <h2 className="flex items-center gap-1.5 text-sm font-medium">
+                Their own staff
+                <InfoTooltip text="For a cleaning company. Switched on, this account gets a My staff page where it adds its own people, who each get their own login, and hands its cleans to them. Give cleans and properties to this account as usual. You can see who attended, with their stock and photos. Their work is invoiced to this account at its rate. Switching it off leaves their staff as ordinary cleaners." />
+              </h2>
+              <EditableToggle
+                fieldName="canDelegate"
+                action={updateCleanerDelegation.bind(null, cleaner.id)}
+                value={cleaner.canDelegate}
+                label="Has their own staff and hands cleans to them"
+                onText={`On${cleaner.companyName ? `: ${cleaner.companyName}` : ""}`}
+                offText="Off: they do their cleans themselves"
+              >
+                <label className="flex flex-col gap-1 text-xs text-zinc-500">
+                  Company name (optional)
+                  <input name="companyName" defaultValue={cleaner.companyName ?? ""} maxLength={100} className={inputCompact} />
+                </label>
+              </EditableToggle>
+              {cleaner.canDelegate &&
+                (cleaner.teamMembers.length === 0 ? (
+                  <p className="text-sm text-zinc-500">No staff added yet. They add them from their My staff page.</p>
+                ) : (
+                  <ul className="flex flex-col gap-1 border-t border-black/5 pt-2 text-sm">
+                    {cleaner.teamMembers.map((m) => (
+                      <li key={m.id}>
+                        <Link href={`/admin/cleaners/${m.id}`} className="underline underline-offset-2">
+                          {m.name}
+                        </Link>
+                        {m.invitePending && <span className="text-zinc-500">, invited</span>}
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+            </section>
+          )}
 
           <section className="flex flex-col gap-3">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">

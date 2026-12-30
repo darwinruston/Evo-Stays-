@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/authz";
+import { ACTIVE_CLEANER, companyNameOf } from "@/lib/cleaningTeams";
 import { getOrgModules } from "@/lib/modules";
 import { weekBounds } from "@/lib/schedule";
 import { SYSTEM_USER_ID_PREFIX } from "@/lib/systemUser";
@@ -35,13 +36,16 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       select: { id: true, name: true, email: true, role: true },
     }),
     db.user.findMany({
-      where: { role: "CLEANER" },
+      where: ACTIVE_CLEANER,
       orderBy: { name: "asc" },
       select: {
         id: true,
         name: true,
         email: true,
         invitePending: true,
+        canDelegate: true,
+        companyName: true,
+        teamLead: { select: { name: true, companyName: true } },
         _count: { select: { assignedCleans: true, pushSubscriptions: true } },
       },
     }),
@@ -172,6 +176,11 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     <Avatar name={c.name} size={36} />
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{c.name}</p>
+                      {(c.teamLead || c.canDelegate) && (
+                        <p className="truncate text-xs text-zinc-500">
+                          {c.teamLead ? `Works for ${companyNameOf(c.teamLead)}` : `${companyNameOf(c)}, has their own staff`}
+                        </p>
+                      )}
                       <p className="truncate text-sm text-zinc-500">{c.email}</p>
                       {pushReady && !c.invitePending && (
                         <span className={`mt-1 ${badge(c._count.pushSubscriptions > 0 ? "success" : "warning")}`}>

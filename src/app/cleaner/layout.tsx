@@ -21,13 +21,13 @@ export default async function CleanerLayout({ children }: { children: React.Reac
   const { session, db } = await requireCleaner();
   const unread = await unreadNotificationCount(db, session.user.id);
   const modules = await getOrgModules(session.user.organizationId);
-  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true, tourSeenAt: true } });
+  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { name: true, photoPath: true, tourSeenAt: true, canDelegate: true } });
   const reminder = await db.notification.findFirst({
     where: { userId: session.user.id, kind: "ALERTS_REMINDER" },
     orderBy: { createdAt: "desc" },
     select: { createdAt: true },
   });
-  const items = [...NAV.filter((item) => item.href !== "/cleaner/laundry" || modules.laundry), { href: "/cleaner/notifications", icon: "bell" as const, label: "Notifications", count: unread, countLabel: "unread" }, { href: "/cleaner/profile", label: "Profile", avatar: { name: me?.name ?? session.user.name ?? "Profile", photoPath: me?.photoPath ?? null } }];
+  const items = [...NAV.filter((item) => item.href !== "/cleaner/laundry" || modules.laundry), ...(me?.canDelegate ? [{ href: "/cleaner/team", label: "My staff" }] : []), { href: "/cleaner/notifications", icon: "bell" as const, label: "Notifications", count: unread, countLabel: "unread" }, { href: "/cleaner/profile", label: "Profile", avatar: { name: me?.name ?? session.user.name ?? "Profile", photoPath: me?.photoPath ?? null } }];
 
   return (
     <div className="min-h-screen">

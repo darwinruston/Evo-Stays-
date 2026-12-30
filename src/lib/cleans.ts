@@ -1,3 +1,4 @@
+import { cleanerLabel } from "@/lib/cleaningTeams";
 import type { CleanStatus } from "@prisma/client";
 import type { BadgeTone } from "@/lib/ui";
 import type { ScopedPrismaClient } from "@/lib/prisma";
@@ -47,15 +48,24 @@ export async function createCleanRecord(
 // Shared by the create and edit clean pages -- every cleaner plus the days
 // they've blocked (see CleanerUnavailability in schema.prisma), for
 // CleanForm's live "this cleaner is unavailable that day" warning.
-export async function getCleanerOptions(db: ScopedPrismaClient) {
+// `keepId` is the clean's current cleaner, listed even if since removed, so
+// that saving the form does not take the clean off them.
+export async function getCleanerOptions(db: ScopedPrismaClient, keepId?: string | null) {
   const cleaners = await db.user.findMany({
-    where: { role: "CLEANER" },
+    where: { role: "CLEANER", OR: [{ removedAt: null }, ...(keepId ? [{ id: keepId }] : [])] },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, unavailability: { select: { date: true } } },
+    select: {
+      id: true,
+      name: true,
+      canDelegate: true,
+      companyName: true,
+      teamLead: { select: { name: true, companyName: true } },
+      unavailability: { select: { date: true } },
+    },
   });
   return cleaners.map((c) => ({
     id: c.id,
-    name: c.name,
+    name: cleanerLabel(c),
     unavailableDates: c.unavailability.map((u) => toIsoDate(u.date)),
   }));
 }

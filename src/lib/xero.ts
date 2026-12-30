@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { companyNameOf } from "@/lib/cleaningTeams";
 import { decrypt, encrypt } from "@/lib/encryption";
 import { propertyDisplayName } from "@/lib/address";
 import { formatDate, toIsoDate } from "@/lib/schedule";
@@ -221,7 +222,7 @@ async function supplierFor(db: ScopedPrismaClient, name: string, email: string |
 export type XeroSendResult = { error: string } | { ok: true };
 
 const invoiceInclude = {
-  cleaner: { select: { name: true, email: true } },
+  cleaner: { select: { name: true, companyName: true, email: true } },
   property: { select: { nickname: true, name: true, address: true } },
   lines: { orderBy: { arrivedAt: "asc" as const } },
 };
@@ -246,7 +247,7 @@ export async function sendInvoiceToXero(db: ScopedPrismaClient, invoiceId: strin
 
     let xeroInvoiceId = invoice.xeroInvoiceId;
     if (!xeroInvoiceId) {
-      const contactId = await supplierFor(db, invoice.cleaner.name, invoice.cleaner.email);
+      const contactId = await supplierFor(db, companyNameOf(invoice.cleaner), invoice.cleaner.email);
       const property = propertyDisplayName(invoice.property);
       const lastDay = new Date(invoice.periodEnd.getTime() - 1);
       const created = await xeroFetch<{ Invoices?: { InvoiceID: string }[] }>(db, "POST", "Invoices", {

@@ -15,6 +15,7 @@ import type { ActionResult } from "@/lib/actionResult";
 import { dayBounds, parseIsoDate } from "@/lib/schedule";
 import { notify, cleanAssignedNotice, cleanUnassignedNotice } from "@/lib/notify";
 import { RESET_ARRIVAL } from "@/lib/arrival";
+import { ACTIVE_CLEANER } from "@/lib/cleaningTeams";
 
 function str(formData: FormData, key: string): string | null {
   const raw = formData.get(key);
@@ -154,6 +155,37 @@ export async function updateCleanerAdjustHours(id: string, formData: FormData) {
   revalidatePath(`/admin/cleaners/${id}`);
 }
 
+// Switches a cleaner account to a cleaning company with its own staff, who it
+// can add and hand its cleans to (see src/lib/cleaningTeams.ts). Switching it
+// off leaves those people as ordinary cleaners. Audited, as it changes who is
+// paid for their work and who can see their cleans.
+export async function updateCleanerDelegation(id: string, formData: FormData): Promise<ActionResult> {
+  const { session, db } = await requireStaff();
+
+  const canDelegate = formData.get("canDelegate") === "on";
+  const companyName = canDelegate ? (str(formData, "companyName")?.slice(0, 100) ?? null) : null;
+
+  const cleaner = await db.user.findUnique({ where: { id, role: "CLEANER" }, select: { teamLeadId: true } });
+  if (!cleaner) return { error: "That cleaner no longer exists" };
+  if (canDelegate && cleaner.teamLeadId) return { error: "They work for a cleaning company, so cannot have staff of their own" };
+
+  await db.user.update({ where: { id, role: "CLEANER" }, data: { canDelegate, companyName } });
+  if (!canDelegate) await db.user.updateMany({ where: { teamLeadId: id }, data: { teamLeadId: null } });
+
+  await logAudit(db, {
+    actorId: session.user.id,
+    entityType: "Cleaner",
+    entityId: id,
+    summary: canDelegate
+      ? `Can have their own staff${companyName ? ` (${companyName})` : ""}`
+      : "No longer has their own staff",
+  });
+
+  revalidatePath(`/admin/cleaners/${id}`);
+  revalidatePath("/admin/team");
+  revalidatePath("/cleaner", "layout");
+}
+
 // Designates this cleaner as a regular/preferred worker for a property --
 // autoAssignCleaner (src/lib/autoAssign.ts) only ever picks from a
 // property's designated cleaners, never anyone else. A strong preference
@@ -255,7 +287,7 @@ export async function reassignUpcomingCleans(cleanerId: string, formData: FormDa
 
   const [source, target] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: cleanerId }, select: { name: true } }),
-    db.user.findUniqueOrThrow({ where: { id: targetCleanerId, role: "CLEANER" }, select: { name: true } }),
+    db.user.findUniqueOrThrow({ where: { id: targetCleanerId, ...ACTIVE_CLEANER }, select: { name: true } }),
   ]);
 
   const affected = await db.clean.findMany({

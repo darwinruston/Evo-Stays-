@@ -32,7 +32,8 @@ export async function requestPasswordReset(
 
   // Someone still holding an invite, with no email set up to send anything:
   // issuing a reset would only cancel the invite link they were given.
-  if (user && !(user.invitePending && !emailConfigured())) await issuePasswordResetLink(user);
+  // Nor for someone a cleaning company has removed: a reset would let them back in.
+  if (user && !user.removedAt && !(user.invitePending && !emailConfigured())) await issuePasswordResetLink(user);
 
   return GENERIC_MESSAGE;
 }
