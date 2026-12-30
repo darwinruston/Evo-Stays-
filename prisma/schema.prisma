@@ -604,6 +604,10 @@ model Property {
   // booking system's list, as sent. amenityAdded / amenityRemoved are staff
   // corrections to the ones that matter, and amenitiesCheckedAt is when staff
   // last saved them.
+  // The flat or unit number as last read from the booking system.
+  pmsUnit             String?
+  pmsAddressCheckedAt DateTime?
+
   amenities          String[]                @default([])
   amenitiesSyncedAt  DateTime?
   amenitiesCheckedAt DateTime?

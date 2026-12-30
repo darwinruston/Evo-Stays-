@@ -1,3 +1,4 @@
+import { addressWithUnit } from "@/lib/address";
 import type { ScopedPrismaClient } from "@/lib/prisma";
 import { getPmsAdapter } from "@/lib/pms/registry";
 import { decryptPmsCredentials } from "@/lib/pms/credentials";
@@ -47,6 +48,47 @@ export async function syncAmenities(db: ScopedPrismaClient, propertyId: string):
   return true;
 }
 
+// Adds the booking system's flat or unit number to a property's address. It only
+// changes an address that is still as it was imported, so one edited by hand is
+// left alone, and only when the number there is new or has changed, so taking it
+// out by hand sticks. False when there is nothing to read from.
+export async function syncPmsAddress(db: ScopedPrismaClient, propertyId: string, actorId: string): Promise<boolean> {
+  const property = await db.property.findUniqueOrThrow({
+    where: { id: propertyId },
+    select: {
+      address: true,
+      pmsUnit: true,
+      pmsListingId: true,
+      client: { select: { pmsProvider: true, pmsCredentials: true } },
+    },
+  });
+  const { pmsProvider, pmsCredentials } = property.client;
+  if (!property.pmsListingId || !pmsProvider || !pmsCredentials) return false;
+  const adapter = getPmsAdapter(pmsProvider);
+  if (!adapter.fetchAddress) return false;
+  const found = await adapter.fetchAddress(decryptPmsCredentials(pmsCredentials), property.pmsListingId);
+  if (!found) return false;
+
+  const asImported =
+    property.address === found.address || property.address === addressWithUnit(property.pmsUnit, found.address);
+  const full = addressWithUnit(found.unit, found.address);
+  const change = found.unit !== property.pmsUnit && asImported && full !== property.address;
+
+  await db.property.update({
+    where: { id: propertyId },
+    data: { pmsUnit: found.unit, pmsAddressCheckedAt: new Date(), ...(change ? { address: full } : {}) },
+  });
+  if (change) {
+    await logAudit(db, {
+      actorId,
+      entityType: "Property",
+      entityId: propertyId,
+      summary: `Address updated from ${adapter.displayName}: ${full}`,
+    });
+  }
+  return true;
+}
+
 // Node's fetch throws a bare `TypeError: fetch failed` for anything at the
 // network layer (DNS, connection refused, TLS) -- accurate, but meaningless
 // to whoever's staring at it on the property page. Translated here into
@@ -79,6 +121,7 @@ export async function syncPmsListing(
       pmsListingId: true,
       syncHorizonDays: true,
       amenitiesSyncedAt: true,
+      pmsAddressCheckedAt: true,
       nickname: true,
       name: true,
       address: true,
@@ -112,6 +155,10 @@ export async function syncPmsListing(
   // reading them never affects the cleans.
   if (!property.amenitiesSyncedAt || Date.now() - property.amenitiesSyncedAt.getTime() > AMENITIES_EVERY_MS) {
     await syncAmenities(db, propertyId).catch(() => undefined);
+  }
+  // The flat number, on the same once a day footing.
+  if (!property.pmsAddressCheckedAt || Date.now() - property.pmsAddressCheckedAt.getTime() > AMENITIES_EVERY_MS) {
+    await syncPmsAddress(db, propertyId, triggeredById).catch(() => undefined);
   }
   const horizon = property.syncHorizonDays;
   const cutoff = horizon !== null ? new Date(Date.now() + horizon * 24 * 60 * 60 * 1000) : null;

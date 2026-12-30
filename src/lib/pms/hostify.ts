@@ -171,6 +171,27 @@ function buildAddress(listing: HostifyListing): string {
   return parts.length > 0 ? parts.join(", ") : listing.name;
 }
 
+// The flat number is in Hostify's "unit" box, which only the listing's own
+// record returns (GET /listings/{id}), not the list of listings. Confirmed
+// against a live account, where it is text, a bare number, empty or null.
+async function fetchAddress(
+  credentials: PmsCredentials,
+  listingId: string,
+): Promise<{ address: string; unit: string | null } | null> {
+  try {
+    const res = await fetch(`${HOSTIFY_BASE_URL}/listings/${encodeURIComponent(listingId)}`, {
+      headers: { "x-api-key": apiKeyOf(credentials) },
+      signal: AbortSignal.timeout(15000),
+    });
+    const body = (await res.json()) as { success?: boolean; listing?: HostifyListing & { unit?: string | number | null } };
+    if (!res.ok || !body.success || !body.listing) return null;
+    const unit = String(body.listing.unit ?? "").trim();
+    return { address: buildAddress(body.listing), unit: unit || null };
+  } catch {
+    return null;
+  }
+}
+
 // Mirrors fetchReservations above -- same pagination shape, same flat
 // {success, listings, total} envelope (not nested under `data` despite what
 // Hostify's docs claim), same error field ambiguity (`error` or `message`
@@ -298,6 +319,7 @@ export const hostifyAdapter: PmsAdapter = {
     },
   ],
   listListings,
+  fetchAddress,
   fetchReservations,
   fetchCoverPhotoUrl,
   fetchPhotoUrls,

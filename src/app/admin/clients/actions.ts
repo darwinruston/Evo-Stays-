@@ -1,5 +1,6 @@
 "use server";
 
+import { addressWithUnit } from "@/lib/address";
 import { photoProblem } from "@/lib/imageTypes";
 import type { ActionResult } from "@/lib/actionResult";
 import { revalidatePath } from "next/cache";
@@ -220,6 +221,8 @@ export async function importPmsListings(clientId: string, formData: FormData): P
 
   const imported: string[] = [];
   for (const listing of toImport) {
+    // The flat number, where the listing list leaves it out.
+    const found = (await adapter.fetchAddress?.(credentials, listing.externalId)) ?? null;
     let property;
     try {
       property = await db.property.create({
@@ -227,7 +230,9 @@ export async function importPmsListings(clientId: string, formData: FormData): P
           organizationId: session.user.organizationId,
           clientId,
           name: listing.name,
-          address: listing.address,
+          address: addressWithUnit(found?.unit, listing.address),
+          pmsUnit: found?.unit ?? null,
+          pmsAddressCheckedAt: found ? new Date() : null,
           latitude: listing.latitude,
           longitude: listing.longitude,
           type: listing.propertyType,

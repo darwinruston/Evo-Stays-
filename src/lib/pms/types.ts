@@ -65,6 +65,10 @@ export type PmsAdapter = {
   // Every photo the listing shows, in the order it shows them. Null when they
   // could not be read. Optional, like the above.
   fetchPhotoUrls?(credentials: PmsCredentials, listingId: string): Promise<string[] | null>;
+  // The listing's address as listListings gives it, and the flat or unit number
+  // where the system keeps that apart. Null when it could not be read. Only for
+  // systems whose listing list leaves the number out.
+  fetchAddress?(credentials: PmsCredentials, listingId: string): Promise<{ address: string; unit: string | null } | null>;
   // The names of what the listing says is in the property. Null when it could
   // not be read (so what is stored is left alone). Optional, like the above.
   fetchAmenities?(credentials: PmsCredentials, listingId: string): Promise<string[] | null>;
