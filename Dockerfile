@@ -26,23 +26,13 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 ENV NEXT_TELEMETRY_DISABLED=1
-# src/lib/prisma.ts constructs a PrismaClient at module scope, and Prisma
-# validates the datasource URL on construction -- so `next build` needs *a*
-# DATABASE_URL even though it never opens a connection. This throwaway value
-# is not baked into the output; the real one arrives at runtime.
-ENV DATABASE_URL="file:/tmp/build-placeholder.db"
+# src/lib/prisma.ts constructs a PrismaClient at module scope, so `next build`
+# needs *a* DATABASE_URL even though it never opens a connection. This
+# throwaway value is not baked into the output; the real one arrives at runtime.
+ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
 
 RUN npx prisma generate
 RUN npm run build
-
-# The seed is TypeScript and normally runs through tsx (see package.json's
-# prisma.seed). Shipping tsx and its esbuild dependency into the runtime image
-# to run one script is wasteful, so bundle it to plain JS here instead --
-# esbuild is already present as a tsx dependency. Used by the reset script.
-RUN npx esbuild prisma/seed.ts \
-    --bundle --platform=node --target=node22 \
-    --external:@prisma/client --external:.prisma \
-    --outfile=prisma/seed.js
 
 # --- prisma CLI ------------------------------------------------------------
 # `prisma migrate deploy` runs at container start, so the CLI has to be in the
@@ -93,19 +83,22 @@ COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 # with the pruned standalone node_modules. See the prisma-cli stage.
 COPY --from=prisma-cli /cli/node_modules /opt/prisma/node_modules
 
-# schema.prisma, the committed migrations, and the bundled seed.
+# schema.prisma and the committed migrations.
 COPY --from=builder /app/prisma ./prisma
 
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# Creates the restricted database logins at start-up.
+COPY --from=builder /app/scripts/db-roles.js ./scripts/db-roles.js
 
-# /data holds the SQLite file, /app/storage the uploaded photos -- both are
-# bind mounts in production. Created and chowned here so the image also runs
-# standalone with anonymous volumes.
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# /app/storage holds the uploaded photos and documents, and must be a
+# persistent disk in production. Created and chowned here so the image also
+# runs on its own with an anonymous volume.
 #
 # `node` is uid/gid 1000 in the official images, which lines up with a typical
 # first user on the host, so bind-mounted directories need no chown dance.
-RUN mkdir -p /data /app/storage && chown -R node:node /data /app/storage
+RUN mkdir -p /app/storage && chown -R node:node /app/storage
 
 USER node
 EXPOSE 3000

@@ -8,7 +8,9 @@ export async function register() {
   if (started) return;
   started = true;
 
-  if (process.env.NEXT_RUNTIME === "nodejs") {
+  // BACKGROUND_JOBS=off is for a test copy holding real data, which must not
+  // email, notify or sync alongside the live site.
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.BACKGROUND_JOBS !== "off") {
     const { startSyncScheduler } = await import("@/lib/syncScheduler");
     startSyncScheduler();
   }

@@ -58,9 +58,11 @@ export const config = {
   // api/keynest is skipped too: KeyNest's own servers call it, with a secret in
   // the address instead of a login.
   //
+  // api/health is skipped because the host calls it with no login.
+  //
   // api/sync is also skipped -- it has no session to check (an external
   // cron caller, or the unattended in-process scheduler's own HTTP calls,
   // never carry a login cookie) and enforces its own bearer-token check
   // instead, same reasoning as api/auth needing to be reachable pre-login.
-  matcher: ["/((?!api/auth|api/sync|api/keynest|_next/static|_next/image|.*\\..*).*)"],
+  matcher: ["/((?!api/auth|api/health|api/sync|api/keynest|_next/static|_next/image|.*\\..*).*)"],
 };
